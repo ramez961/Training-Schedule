@@ -210,7 +210,7 @@ end;
 $$;
 
 create function public.form_save_workout_set(
-  session uuid, prescription uuid, position smallint, actual_reps smallint,
+  session uuid, prescription uuid, requested_set_number smallint, actual_reps smallint,
   actual_load numeric, unit text, set_notes text, reason text default null
 ) returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -227,7 +227,7 @@ begin
 
   perform set_config('form.workout_reason', coalesce(reason, ''), true);
   insert into public.workout_sets (session_id, prescription_id, set_number, reps, load, load_unit, notes)
-  values (session, prescription, position, actual_reps, actual_load, unit, coalesce(set_notes, ''))
+  values (session, prescription, requested_set_number, actual_reps, actual_load, unit, coalesce(set_notes, ''))
   on conflict (session_id, prescription_id, set_number) do update
   set reps = excluded.reps, load = excluded.load, load_unit = excluded.load_unit, notes = excluded.notes
   returning id into saved_set;
@@ -267,7 +267,7 @@ using ((select form_private.is_owner()));
 
 grant select on public.workout_sessions, public.workout_sets, public.workout_change_logs to authenticated;
 revoke all on function form_private.audit_workout_change(), form_private.guard_session_change(),
-  form_private.can_read_session(uuid), form_private.check_scheduling_date(public.program_assignments)
+  form_private.can_read_session(uuid), form_private.check_scheduling_date(public.program_assignments,date)
   from public, anon, authenticated;
 grant execute on function form_private.can_read_session(uuid) to authenticated;
 revoke all on function public.form_schedule_workout(uuid,smallint,date),
