@@ -58,7 +58,6 @@
     byId('member-dashboard').hidden = state !== 'active';
     byId('program-notes').textContent = '';
     byId('program-notes').hidden = true;
-    byId('program-workouts').replaceChildren();
     byId('workout-log').replaceChildren();
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
     signOut.hidden = !client || ['setup', 'signed_out', 'checking'].includes(state);
@@ -90,52 +89,6 @@
     return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
   }
 
-  function addProgramText(parent, tag, content, className) {
-    if (!content) return;
-    const element = document.createElement(tag);
-    element.textContent = content;
-    if (className) element.className = className;
-    parent.append(element);
-  }
-
-  function renderProgram(program) {
-    byId('program-title').textContent = program.title;
-    const notes = byId('program-notes');
-    notes.textContent = program.notes || '';
-    notes.hidden = !notes.textContent;
-    const workouts = new Map();
-    const prescriptions = [...program.workouts].sort((a, b) =>
-      a.workout_number - b.workout_number || a.position - b.position);
-    for (const prescription of prescriptions) {
-      if (!workouts.has(prescription.workout_number)) workouts.set(prescription.workout_number, []);
-      workouts.get(prescription.workout_number).push(prescription);
-    }
-
-    if (!workouts.size) {
-      addProgramText(byId('program-workouts'), 'p', 'There are no exercises in this program yet.');
-      return;
-    }
-    for (const entries of workouts.values()) {
-      const workout = document.createElement('details');
-      workout.className = 'program-workout';
-      workout.open = byId('program-workouts').childElementCount === 0;
-      addProgramText(workout, 'summary', entries[0].workout_title);
-      addProgramText(workout, 'p', entries[0].warmup, 'program-warmup');
-      const list = document.createElement('ol');
-      for (const entry of entries) {
-        const exercise = document.createElement('li');
-        addProgramText(exercise, 'h3', entry.exercise?.name || 'Exercise unavailable');
-        const reps = entry.reps_min === entry.reps_max ? entry.reps_min : `${entry.reps_min}–${entry.reps_max}`;
-        const rest = entry.rest_seconds ? ` · ${entry.rest_seconds} seconds rest` : '';
-        addProgramText(exercise, 'p', `${entry.sets} sets × ${reps} reps${rest}`, 'program-prescription');
-        addProgramText(exercise, 'p', entry.notes);
-        list.append(exercise);
-      }
-      workout.append(list);
-      byId('program-workouts').append(workout);
-    }
-  }
-
   async function loadMemberProgram() {
     const request = new AbortController();
     programRequest = request;
@@ -155,7 +108,7 @@
         .select(`id, starts_on, ends_before, training_time_zone, days:training_days(iso_weekday),
           program:programs(title, notes, workouts:program_exercises(
             workout_number, position, workout_title, warmup, sets, reps_min, reps_max,
-            rest_seconds, notes, exercise:exercises!program_exercises_exercise_id_fkey(name)
+            rest_seconds, notes, exercise:exercises!program_exercises_exercise_id_fkey(name, demo_reference)
           ))`)
         .eq('member_id', memberId)
         .lte('starts_on', latest)
@@ -175,7 +128,10 @@
         notes.textContent = 'Your assigned workouts will appear here.';
         notes.hidden = false;
       } else if (assignment.program) {
-        renderProgram(assignment.program);
+        title.textContent = assignment.program.title;
+        const notes = byId('program-notes');
+        notes.textContent = assignment.program.notes || '';
+        notes.hidden = !notes.textContent;
         await window.mountFormWorkout({
           root: byId('workout-log'), client, assignment, memberId,
           today: assignmentDay(now, assignment.training_time_zone), signal: request.signal
