@@ -8,7 +8,7 @@ These five drafts cover the 21 approved FORM tables. Review them in filename ord
 | 02 Catalog and programs | Equipment availability, published program versions, member assignments, and preferred training days |
 | 03 Workouts and history | Dated sessions, immutable prescriptions, editable recorded sets, and append-only change logs |
 | 04 Private progress | Owner-only health answers, consent, measurements, four photo views, food, water, and private photo policies |
-| 05 Trainer access | Explicit grants and revocation for assigned members. Trainers have no access to health assessments or consent records. |
+| 05 Trainer access | Explicit grants, revocation, and a first-and-last-name lookup for assigned members. Trainers have no access to health assessments or consent records. |
 
 ## Membership behavior
 
@@ -25,6 +25,7 @@ These five drafts cover the 21 approved FORM tables. Review them in filename ord
 - Upload photos using a registered path and the member's authenticated session. To remove a photo, withdraw it first, then remove the object through the Storage API. Retry object deletion if the second step fails. The bucket limits image type and size. The upload flow still needs image validation and location metadata removal before using member photos.
 - Existing calendar logic does not yet write to Supabase. The current drafts expose creation and rescheduling of individual sessions. Applying a whole skip-and-rearrange plan atomically is part of the calendar integration, as is reconciling future sessions when selected days or an assigned program changes.
 - Test direct API access as the owner with and without MFA, two active members, an expired member with an existing session, and an assigned trainer before and after revocation. Include attempts to change roles, read another member's records, read assessment answers after a submission, issue signed photo URLs, and upload across member folders.
+- Verify that a trainer with training-view permission can look up only the first and last name of an active assigned member through the name lookup. Direct profile reads must return no row for the trainer. The lookup must return no row for unassigned or expired members and after revocation.
 - Test one paid renewal, one free extension, an overlapping extension, and a long membership term. Check that expiry denies both coaching and photo requests and that correcting a workout preserves its prescription snapshot and creates an audit entry.
 
 Static review alone cannot verify that a migration applies successfully or that the database and Storage policies behave as designed.

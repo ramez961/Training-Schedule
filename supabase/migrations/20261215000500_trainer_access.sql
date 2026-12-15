@@ -56,6 +56,25 @@ begin
 end;
 $$;
 
+create function public.form_trainer_member_name(target_member uuid)
+returns table (first_name text, last_name text)
+language sql stable security definer set search_path = '' as $$
+  select p.first_name, p.last_name
+  from public.profiles p
+  where p.id = target_member
+    and form_private.has_active_membership(p.id)
+    and exists (
+      select 1
+      from public.trainer_assignments a
+      join public.user_roles r on r.user_id = a.trainer_id and r.role = 'trainer'
+      where a.trainer_id = auth.uid() and a.member_id = p.id
+        and a.revoked_at is null and a.can_view_training
+    );
+$$;
+
+revoke all on function public.form_trainer_member_name(uuid) from public, anon, authenticated;
+grant execute on function public.form_trainer_member_name(uuid) to authenticated;
+
 revoke all on function public.form_set_trainer_role(uuid,boolean),
   public.form_set_trainer_assignment(uuid,uuid,boolean,boolean,boolean,boolean,boolean)
   from public, anon, authenticated;

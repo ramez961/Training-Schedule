@@ -144,7 +144,6 @@ language sql stable security definer set search_path = '' as $$
           where a.trainer_id = auth.uid() and a.member_id = target_member
             and a.revoked_at is null
             and case permission
-              when 'profile' then a.can_view_training
               when 'training' then a.can_view_training
               when 'workout_edit' then a.can_edit_workouts
               when 'measurements' then a.can_view_measurements
@@ -312,7 +311,7 @@ end;
 $$;
 
 create policy form_profiles_read on public.profiles for select to authenticated
-using (form_private.can_access_member(id, 'profile'));
+using (form_private.can_manage_own_data(id));
 create policy form_profiles_update on public.profiles for update to authenticated
 using (form_private.can_manage_own_data(id)) with check (form_private.can_manage_own_data(id));
 create policy form_roles_owner_read on public.user_roles for select to authenticated
