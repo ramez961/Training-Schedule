@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Member sign-in | FORM Athletic Club</title>
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="signin.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+  <script defer src="assets/member-exercise-demos.js"></script>
+  <script defer src="assets/member-schedule-planner.js"></script>
+  <script defer src="assets/workout-logging.js"></script>
+  <script defer src="assets/supabase-config.local.js"></script>
+  <script defer src="signin.js"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./">
+      <img src="assets/form-mark-96.webp" width="32" height="32" alt="">
+      FORM<span class="brand-club">Athletic Club</span>
+    </a>
+  </header>
+  <main class="layout">
+    <section class="card" aria-labelledby="title" aria-busy="true">
+      <div class="accent" aria-hidden="true"></div>
+      <h1 id="title">Member sign-in</h1>
+      <p id="description">Checking your session…</p>
+      <form id="sign-in" hidden>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <details id="setup" hidden>
+        <summary>Connect this tab to Supabase</summary>
+        <form id="connect">
+          <p>In Supabase, open <strong>Project Settings → API Keys</strong> and copy the <strong>Publishable key</strong>.</p>
+          <label for="key">Publishable key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false"
+            placeholder="sb_publishable_…" required>
+          <button class="primary" type="submit">Connect</button>
+        </form>
+      </details>
+      <div id="owner-mfa" hidden>
+        <button id="enroll-mfa" class="primary" type="button" hidden>Set up authenticator</button>
+        <div id="mfa-setup" hidden>
+          <p>Scan this code with your authenticator app, or enter the setup key manually.</p>
+          <img id="mfa-qr" alt="Authenticator setup QR code" width="180" height="180" hidden>
+          <p>Setup key <code id="mfa-secret"></code></p>
+        </div>
+        <form id="verify-mfa" hidden>
+          <label id="mfa-device-label" for="mfa-device">Authenticator</label>
+          <select id="mfa-device"></select>
+          <label for="mfa-code">Six-digit code</label>
+          <input id="mfa-code" type="text" inputmode="numeric" pattern="[0-9]{6}"
+            maxlength="6" autocomplete="one-time-code" required>
+          <button class="primary" type="submit">Verify</button>
+        </form>
+      </div>
+      <form id="activate-membership" hidden>
+        <label for="member-id">Member UID</label>
+        <input id="member-id" type="text" required autocomplete="off" spellcheck="false"
+          pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+          aria-describedby="member-help">
+        <p id="member-help">Copy the member’s UID from Authentication → Users in Supabase.</p>
+        <label for="membership-end">Last day of access</label>
+        <input id="membership-end" type="date" required aria-describedby="end-help">
+        <p id="end-help"></p>
+        <label for="paid-amount">Amount received</label>
+        <input id="paid-amount" type="number" min="0.01" max="9999999999.99" step="0.01" required>
+        <label for="paid-currency">Currency code</label>
+        <input id="paid-currency" type="text" placeholder="USD" maxlength="3"
+          pattern="[A-Za-z]{3}" required>
+        <label for="payment-date">Payment date</label>
+        <input id="payment-date" type="date" required>
+        <label for="payment-method">Payment method</label>
+        <input id="payment-method" type="text" placeholder="Cash" maxlength="80" required>
+        <button class="primary" type="submit">Activate membership</button>
+        <p id="activation-result" role="status" hidden></p>
+      </form>
+      <details id="assign-member-program" hidden>
+        <summary>Assign a program</summary>
+        <form id="assign-program-form">
+          <label for="program-member-id">Member UID</label>
+          <input id="program-member-id" type="text" required autocomplete="off" spellcheck="false"
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
+          <label for="program-choice">Published program</label>
+          <select id="program-choice" required><option value="">Choose a program</option></select>
+          <label for="program-start">First training date</label>
+          <input id="program-start" type="date" required>
+          <label for="program-zone">Training time zone</label>
+          <input id="program-zone" type="text" value="Asia/Beirut" required>
+          <button class="primary" type="submit">Assign program</button>
+          <p id="assignment-result" role="status" hidden></p>
+        </form>
+      </details>
+      <section id="member-dashboard" aria-labelledby="program-title" hidden>
+        <p id="upcoming-program" hidden></p>
+        <h2 id="program-title" aria-live="polite">Your program</h2>
+        <details id="member-program-notes" hidden><summary>Training notes</summary><p id="program-notes"></p></details>
+        <div id="workout-log"></div>
+      </section>
+      <p id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="retry" type="button" class="primary" hidden>Check again</button>
+        <button id="sign-out" type="button" class="secondary" hidden>Sign out</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
