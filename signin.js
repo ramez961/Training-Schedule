@@ -64,6 +64,8 @@
     byId('member-dashboard').hidden = state !== 'active';
     byId('program-notes').textContent = '';
     byId('member-program-notes').hidden = true;
+    byId('upcoming-program').hidden = true;
+    byId('upcoming-program').textContent = '';
     byId('workout-log').replaceChildren();
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
     signOut.hidden = !client || ['setup', 'signed_out', 'checking'].includes(state);
@@ -128,6 +130,13 @@
         return row.starts_on <= today && (row.ends_before === null || today < row.ends_before);
       });
 
+      const upcoming = data.filter(row => row.program &&
+        row.starts_on > assignmentDay(now, row.training_time_zone)).at(-1);
+      if (upcoming) {
+        const notice = byId('upcoming-program');
+        notice.textContent = upcoming.program.title + ' starts ' + upcoming.starts_on + '.';
+        notice.hidden = false;
+      }
       if (!assignment) {
         title.textContent = 'No program assigned';
 
@@ -466,7 +475,7 @@
   });
 
   try {
-    const key = sessionStorage.getItem(keyStorage);
+    const key = window.formLocalSupabaseKey || sessionStorage.getItem(keyStorage);
     if (key) void start(key);
     else show('setup');
   } catch {
