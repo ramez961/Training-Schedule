@@ -19,6 +19,7 @@
   const device = byId('mfa-device');
   const code = byId('mfa-code');
   const activation = byId('activate-membership');
+  const assignProgram = byId('assign-member-program');
   const activationResult = byId('activation-result');
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let pendingFactor;
@@ -46,7 +47,12 @@
     setup.hidden = state !== 'setup';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
-    activation.hidden = state !== 'owner';
+    activation.hidden = assignProgram.hidden = state !== 'owner';
+    if (assignProgram.hidden) {
+      assignProgram.open = false;
+      byId('assign-program-form').reset();
+      byId('assignment-result').hidden = true;
+    }
     if (activation.hidden) {
       activation.reset();
       activationResult.textContent = '';
@@ -57,7 +63,7 @@
     programRequest?.abort();
     byId('member-dashboard').hidden = state !== 'active';
     byId('program-notes').textContent = '';
-    byId('program-notes').hidden = true;
+    byId('member-program-notes').hidden = true;
     byId('workout-log').replaceChildren();
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
     signOut.hidden = !client || ['setup', 'signed_out', 'checking'].includes(state);
@@ -124,14 +130,12 @@
 
       if (!assignment) {
         title.textContent = 'No program assigned';
-        const notes = byId('program-notes');
-        notes.textContent = 'Your assigned workouts will appear here.';
-        notes.hidden = false;
+
       } else if (assignment.program) {
         title.textContent = assignment.program.title;
         const notes = byId('program-notes');
         notes.textContent = assignment.program.notes || '';
-        notes.hidden = !notes.textContent;
+        byId('member-program-notes').hidden = !notes.textContent;
         await window.mountFormWorkout({
           root: byId('workout-log'), client, assignment, memberId,
           today: assignmentDay(now, assignment.training_time_zone), signal: request.signal
@@ -298,6 +302,67 @@
       }
     } catch {
       setError('Could not confirm the payment was recorded. Check Memberships before retrying.');
+    } finally {
+      button.disabled = signOut.disabled = false;
+    }
+  });
+
+  async function loadPublishedPrograms() {
+    const choice = byId('program-choice');
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a program';
+    choice.replaceChildren(placeholder);
+    const { data, error: failure } = await client.from('programs')
+      .select('id, title').not('published_at', 'is', null).order('title');
+    if (assignProgram.hidden) return;
+    if (failure) {
+      setError('Could not load published programs. Reopen Assign a program to try again.');
+      return;
+    }
+    for (const program of data) {
+      const option = document.createElement('option');
+      option.value = program.id;
+      option.textContent = program.title;
+      choice.append(option);
+    }
+  }
+
+  assignProgram.addEventListener('toggle', () => {
+    if (!assignProgram.open || assignProgram.hidden) return;
+    byId('program-start').value ||= localDay(new Date());
+    loadPublishedPrograms().catch(() => setError('Could not load published programs.'));
+  });
+
+  byId('assign-program-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button');
+    const result = byId('assignment-result');
+    if (assignProgram.hidden || button.disabled) return;
+    result.hidden = true;
+    button.disabled = signOut.disabled = true;
+    setError('');
+    try {
+      const { error: failure } = await client.from('program_assignments').insert({
+        member_id: byId('program-member-id').value.trim(),
+        program_id: byId('program-choice').value,
+        starts_on: byId('program-start').value,
+        training_time_zone: byId('program-zone').value.trim()
+      });
+      if (failure) {
+        if (failure.code === '23P01') {
+          setError('This date overlaps an existing assignment. The current program was kept.');
+        } else if (failure.code === '23503') {
+          setError('Check that the member UID belongs to a FORM profile.');
+        } else {
+          setError('Could not assign the program. Check the member, date and time zone.');
+        }
+      } else {
+        result.textContent = 'Program assigned. The member can click Check again to load it.';
+        result.hidden = false;
+      }
+    } catch {
+      setError('Could not confirm the assignment. Check program_assignments before retrying.');
     } finally {
       button.disabled = signOut.disabled = false;
     }

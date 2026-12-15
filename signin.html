@@ -78,9 +78,25 @@
         <button class="primary" type="submit">Activate membership</button>
         <p id="activation-result" role="status" hidden></p>
       </form>
+      <details id="assign-member-program" hidden>
+        <summary>Assign a program</summary>
+        <form id="assign-program-form">
+          <label for="program-member-id">Member UID</label>
+          <input id="program-member-id" type="text" required autocomplete="off" spellcheck="false"
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
+          <label for="program-choice">Published program</label>
+          <select id="program-choice" required><option value="">Choose a program</option></select>
+          <label for="program-start">First training date</label>
+          <input id="program-start" type="date" required>
+          <label for="program-zone">Training time zone</label>
+          <input id="program-zone" type="text" value="Asia/Beirut" required>
+          <button class="primary" type="submit">Assign program</button>
+          <p id="assignment-result" role="status" hidden></p>
+        </form>
+      </details>
       <section id="member-dashboard" aria-labelledby="program-title" hidden>
         <h2 id="program-title" aria-live="polite">Your program</h2>
-        <p id="program-notes" hidden></p>
+        <details id="member-program-notes" hidden><summary>Training notes</summary><p id="program-notes"></p></details>
         <div id="workout-log"></div>
       </section>
       <p id="error" role="alert" hidden></p>

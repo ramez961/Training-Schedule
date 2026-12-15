@@ -146,3 +146,8 @@ form.workout-set { display: grid; grid-template-columns: auto repeat(3, minmax(0
 .form-member-demo img { display: block; margin: 8px auto; object-fit: contain; }
 .member-demo-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; color: var(--green); font-size: .85rem; }
 @media(max-width: 560px) { .member-days { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+#assign-member-program { margin: 14px 0; }
+#member-program-notes { margin-bottom: 10px; }
+.program-warmup-list { margin: 6px 0 16px; color: var(--muted); }
+.member-days button span:last-child { overflow-wrap: anywhere; }

@@ -21,6 +21,27 @@
     let selected = today;
     let days = new Set(assignment.days.map(day => day.iso_weekday));
     let weekSessions = [];
+    const available = new Map();
+    for (const prescription of assignment.program.workouts) {
+      const entries = available.get(prescription.workout_number) || [];
+      entries.push(prescription);
+      available.set(prescription.workout_number, entries);
+    }
+    const workouts = [...available.entries()].sort((a, b) => a[0] - b[0]);
+    function workoutForDay(weekday) {
+      const ordered = [...days].sort((a, b) => a - b);
+      const index = ordered.indexOf(weekday);
+      return index < 0 || workouts.length === 0 ? null : workouts[index % workouts.length];
+    }
+
+    function warmupCard(text) {
+      const warmup = element('details');
+      const list = element('ol', '', { class: 'program-warmup-list' });
+      for (const step of text.split(/\r?\n/).filter(Boolean)) list.append(element('li', step));
+      warmup.open = true;
+      warmup.append(element('summary', 'Warmup'), list);
+      return warmup;
+    }
     let busy = false;
     let controls;
     const status = element('p', '', { role: 'status', class: 'workout-status' });
@@ -112,7 +133,7 @@
         const date = shiftDate(startDate, index);
         const saved = weekSessions.find(session => session.scheduled_on === date);
         const label = saved ? (saved.state === 'completed' ? 'Completed' : 'In progress')
-          : days.has(index + 1) ? 'Training' : 'Rest';
+          : workoutForDay(index + 1)?.[1][0].workout_title || 'Rest';
         const day = element('button', '', {
           type: 'button', 'aria-pressed': String(date === selected), 'data-member-date': date
         });
@@ -154,9 +175,10 @@
         const info = element('div', '', { class: 'member-exercise-info' });
         const reps = entry.reps_min === entry.reps_max ? entry.reps_min : `${entry.reps_min}–${entry.reps_max}`;
         const rest = entry.rest_seconds ? ` · ${entry.rest_seconds} seconds rest` : '';
+        const per = /^Per (arm|leg|side)\.$/i.exec(entry.notes || '');
         info.append(element('h3', entry.exercise?.name || 'Exercise unavailable'),
-          element('p', `${entry.sets} sets × ${reps} reps${rest}`, { class: 'program-prescription' }));
-        if (entry.notes) info.append(element('p', entry.notes));
+          element('p', `${entry.sets} sets × ${reps} reps${per ? ' / ' + per[1] : ''}${rest}`, { class: 'program-prescription' }));
+        if (entry.notes && !per) info.append(element('p', entry.notes));
         card.append(info);
         const demo = window.formExercisePreview(entry.exercise);
         if (demo) card.append(demo);
@@ -167,16 +189,10 @@
 
     function startPanel() {
       const panel = element('section', '', { class: 'workout-panel' });
-      const available = new Map();
-      for (const prescription of assignment.program.workouts) {
-        const entries = available.get(prescription.workout_number) || [];
-        entries.push(prescription);
-        available.set(prescription.workout_number, entries);
-      }
-      const workouts = [...available.entries()].sort((a, b) => a[0] - b[0]);
       if (!workouts.length) return panel;
-      if (!days.has(isoWeekday(selected))) {
-        panel.append(heading('Rest day'));
+      const planned = workoutForDay(isoWeekday(selected));
+      if (!planned) {
+        panel.append(heading('Rest day'), element('p', 'No workout scheduled.'));
         if (!days.size) panel.append(element('p', 'Set your training days to plan your week.'));
         return panel;
       }
@@ -184,13 +200,14 @@
       for (const [number, entries] of workouts) {
         picker.append(element('option', entries[0].workout_title, { value: String(number) }));
       }
+      picker.value = String(planned[0]);
       const start = element('button', '', { type: 'button', class: 'primary' });
       const preview = element('div');
       function selectWorkout() {
         const entries = [...available.get(Number(picker.value))].sort((a, b) => a.position - b.position);
         start.textContent = 'Start ' + entries[0].workout_title;
         const children = [heading(entries[0].workout_title)];
-        if (entries[0].warmup) children.push(element('p', entries[0].warmup, { class: 'program-warmup' }));
+        if (entries[0].warmup) children.push(warmupCard(entries[0].warmup));
         children.push(exercisePreview(entries));
         preview.replaceChildren(...children);
       }
@@ -226,6 +243,7 @@
       const panel = element('section', '', { class: 'workout-panel' });
       panel.append(heading(snapshot.workout_title),
         element('p', completed ? `Completed · ${session.scheduled_on}` : `In progress · ${session.scheduled_on}`));
+      if (snapshot.warmup) panel.append(warmupCard(snapshot.warmup));
       const rows = [];
       let meter;
       const complete = element('button', 'Mark complete', {
@@ -243,6 +261,10 @@
         const demo = window.formExercisePreview(exercise);
         if (demo) card.append(demo);
         group.append(element('h3', exercise.name));
+        const reps = exercise.reps_min === exercise.reps_max ? exercise.reps_min : `${exercise.reps_min}–${exercise.reps_max}`;
+        const qualifier = /^Per (arm|leg|side)\.$/i.exec(exercise.notes || '');
+        group.append(element('p', `${exercise.sets} sets × ${reps} reps${qualifier ? ' / ' + qualifier[1] : ''}`, { class: 'program-prescription' }));
+        if (exercise.notes && !qualifier) group.append(element('p', exercise.notes));
         const existing = session.sets.filter(set => set.prescription_id === exercise.prescription_id);
         if (!editable) {
           const list = element('ul');
