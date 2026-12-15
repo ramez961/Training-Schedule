@@ -17,10 +17,10 @@ Exercise names in the source are not always reliable. Selected poses were review
 | leg-extension | 0585 | [lever leg extension](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0585-my33uHU.gif) |
 | dumbbell-rdl | 1459 | [dumbbell romanian deadlift](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1459-rR0LJzx.gif) |
 | seated-leg-curl | 0599 | [lever seated leg curl](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0599-Zg3XY7P.gif) |
-| leg-press | 0739 | [sled 45в° leg press](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0739-10Z2DXU.gif) |
+| leg-press | 0739 | [sled 45° leg press](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0739-10Z2DXU.gif) |
 | lat-pulldown | 0198 | [cable pulldown](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0198-RVwzP10.gif) |
 | reverse-lunge | 0381 | [dumbbell rear lunge](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0381-SSsBDwB.gif) |
-| leg-press-calf | 0738 | [sled 45в° calf press](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0738-qCNVnaU.gif) |
+| leg-press-calf | 0738 | [sled 45° calf press](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0738-qCNVnaU.gif) |
 | one-arm-row | 0292 | [dumbbell one arm bent-over row](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0292-C0MA9bC.gif) |
 | hanging-knee-raise | 1764 | [hanging leg hip raise](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1764-VEcJRo2.gif) |
 | hammer-curl | 0313 | [dumbbell hammer curl](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0313-slDvUAU.gif) |

@@ -121,7 +121,7 @@
   "leg-press": {
     "id": "leg-press",
     "provider": "Gym visual",
-    "exerciseName": "sled 45в° leg press",
+    "exerciseName": "sled 45° leg press",
     "image": "assets/exercises/leg-press.gif",
     "url": "https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0739-10Z2DXU.gif",
     "techniqueUrl": "https://www.strengthlog.com/leg-press/",
@@ -160,7 +160,7 @@
   "leg-press-calf": {
     "id": "leg-press-calf",
     "provider": "Gym visual",
-    "exerciseName": "sled 45в° calf press",
+    "exerciseName": "sled 45° calf press",
     "image": "assets/exercises/leg-press-calf.gif",
     "url": "https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0738-qCNVnaU.gif",
     "techniqueUrl": "https://www.strengthlog.com/calf-raise-in-leg-press/",
