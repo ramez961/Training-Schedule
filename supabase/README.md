@@ -1,0 +1,30 @@
+# FORM database migration review
+
+These five drafts cover the 21 approved FORM tables. Review them in filename order. They have not been applied to Supabase.
+
+| Migration | Review focus |
+|---|---|
+| 01 Accounts and memberships | Owner access with MFA, manual payment recording, expiration, renewals, free extensions, and administrator audit history |
+| 02 Catalog and programs | Equipment availability, published program versions, member assignments, and preferred training days |
+| 03 Workouts and history | Dated sessions, immutable prescriptions, editable recorded sets, and append-only change logs |
+| 04 Private progress | Owner-only health answers, consent, measurements, four photo views, food, water, and private photo policies |
+| 05 Trainer access | Explicit grants and revocation for assigned members. Trainers have no access to health assessments or consent records. |
+
+## Membership behavior
+
+- A paid activation or renewal creates a period with its own payment amount, currency, date, and method. An early renewal starts at the first available time, normally the current period's end. The end time is exclusive.
+- The owner can choose any finite end timestamp later than the start. FORM imposes no maximum term.
+- A free extension changes only the period's end among its business fields. The existing payment is preserved. The audit stores the old and new values, the acting owner, and the optional note. A conflicting future membership period blocks the extension.
+- Expiration comes from the database's current time. The app can call the minimal access-state function while signed in to show the renewal screen. Membership rules also apply to direct API and photo requests.
+
+## Review before deployment
+
+- Check the project's database and Storage against an empty test project before enabling real accounts. Confirm that the Storage operation-aware helpers are present and retain the explicit anonymous and authenticated grants in these drafts.
+- Create the first owner through a trusted administrative bootstrap after the schema review. The drafts contain no owner account, credentials, or project identifier. Verify the owner's sign-in and MFA before enabling member access. Disable public sign-up if using invitation-only onboarding.
+- Approve the member-facing assessment notice and provision its version in a follow-up migration. Assessment submission is deliberately disabled until that notice is available.
+- Upload photos using a registered path and the member's authenticated session. To remove a photo, withdraw it first, then remove the object through the Storage API. Retry object deletion if the second step fails. The bucket limits image type and size. The upload flow still needs image validation and location metadata removal before using member photos.
+- Existing calendar logic does not yet write to Supabase. The current drafts expose creation and rescheduling of individual sessions. Applying a whole skip-and-rearrange plan atomically is part of the calendar integration, as is reconciling future sessions when selected days or an assigned program changes.
+- Test direct API access as the owner with and without MFA, two active members, an expired member with an existing session, and an assigned trainer before and after revocation. Include attempts to change roles, read another member's records, read assessment answers after a submission, issue signed photo URLs, and upload across member folders.
+- Test one paid renewal, one free extension, an overlapping extension, and a long membership term. Check that expiry denies both coaching and photo requests and that correcting a workout preserves its prescription snapshot and creates an audit entry.
+
+Static review alone cannot verify that a migration applies successfully or that the database and Storage policies behave as designed.
