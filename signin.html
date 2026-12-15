@@ -4,8 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#142033">
   <title>Member sign-in | FORM Athletic Club</title>
   <link rel="icon" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="signin.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js"></script>
@@ -15,13 +19,18 @@
   <script defer src="signin.js"></script>
 </head>
 <body>
-  <header class="header">
-    <a class="brand" href="./">
-      <img src="assets/form-mark-96.webp" width="32" height="32" alt="">
-      FORM<span class="brand-club">Athletic Club</span>
+  <a class="skip-link" href="#main">Skip to sign-in</a>
+  <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
+  <header class="club-header">
+    <a class="club-logo" href="https://ramez961.github.io/FORM-Athletic-Club/" aria-label="FORM Athletic Club home">
+      <img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup>
     </a>
+    <nav class="club-nav" aria-label="Club links">
+      <a class="club-link" href="./">Training checklist</a>
+      <a class="club-link" href="https://ramez961.github.io/FORM-Athletic-Club/">Explore the club ↗</a>
+    </nav>
   </header>
-  <main class="layout">
+  <main class="layout" id="main">
     <section class="card" aria-labelledby="title" aria-busy="true">
       <div class="accent" aria-hidden="true"></div>
       <h1 id="title">Member sign-in</h1>
@@ -109,5 +118,9 @@
       </div>
     </section>
   </main>
+  <footer class="club-footer">
+    <p>Your pace. Your progress.</p>
+    <small>© 2026 FORM Athletic Club · Member area.</small>
+  </footer>
 </body>
 </html>
