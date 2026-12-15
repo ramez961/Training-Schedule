@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1322">
+  <meta name="robots" content="noindex">
+  <title>Account | FORM Athletic Club</title>
+  <link rel="icon" href="assets/form-mark-96.webp" type="image/webp">
+  <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/backend.js" defer></script>
+  <script src="assets/ui.js" defer></script>
+  <script src="assets/account.js" defer></script>
+</head>
+<body aria-busy="true">
+  <a class="skip-link" href="#main">Skip to account</a>
+  <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
+  <header class="club-header">
+    <a class="club-logo" href="https://ramez961.github.io/FORM-Athletic-Club/" aria-label="FORM Athletic Club home"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></a>
+    <nav class="club-nav" aria-label="Account links">
+      <a class="club-link" href="signin.html">My training</a>
+      <a class="club-link" href="owner.html" id="owner-link" hidden>Owner dashboard</a>
+    </nav>
+  </header>
+
+  <main class="app" id="main">
+    <div id="main-top"></div>
+    <div class="app-head">
+      <div>
+        <p class="eyebrow">Account</p>
+        <h1>Your account</h1>
+        <p id="account-email"></p>
+      </div>
+      <div class="toolbar"><button type="button" class="secondary small" id="sign-out">Sign out</button></div>
+    </div>
+
+    <div class="account-layout">
+      <nav class="account-nav" aria-label="Account sections">
+        <a href="#profile">Profile</a>
+        <a href="#membership">Membership</a>
+        <a href="#security">Password &amp; security</a>
+        <a href="#preferences">Preferences</a>
+        <a href="#privacy">Your data</a>
+      </nav>
+
+      <div class="account-sections">
+        <section class="panel" id="profile" aria-labelledby="profile-title">
+          <h2 id="profile-title">Profile</h2>
+          <p>Your trainer and the club owner can see these details.</p>
+          <form id="profile-form">
+            <div class="field-row">
+              <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80"></div>
+              <div><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80"></div>
+            </div>
+            <label for="contact-email">Contact email</label>
+            <input id="contact-email" name="contact_email" type="email" autocomplete="email">
+            <p class="form-note">For club messages. Changing it does not change the email you sign in with.</p>
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+            <div class="field-row">
+              <div><label for="birth-date">Date of birth</label><input id="birth-date" name="birth_date" type="date" autocomplete="bday"></div>
+              <div><label for="sex">Sex</label>
+                <select id="sex" name="sex"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select></div>
+            </div>
+            <button type="submit" class="primary">Save profile</button>
+          </form>
+        </section>
+
+        <section class="panel" id="membership" aria-labelledby="membership-title">
+          <h2 id="membership-title">Membership</h2>
+          <p id="membership-summary"></p>
+          <table class="mini-table">
+            <thead><tr><th scope="col">Period</th><th scope="col">Paid</th><th scope="col">Status</th></tr></thead>
+            <tbody id="membership-rows"></tbody>
+          </table>
+          <p class="form-note" style="margin-top: 12px">To renew, pay at the club. The owner records your payment and your access updates straight away.</p>
+        </section>
+
+        <section class="panel" id="security" aria-labelledby="security-title">
+          <h2 id="security-title">Password &amp; security</h2>
+          <p>Use at least 8 characters. A password you don't use anywhere else is safest.</p>
+          <form id="password-form">
+            <input type="email" autocomplete="username" id="username-hint" hidden>
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="submit" class="primary">Change password</button>
+          </form>
+          <details>
+            <summary>Two-step sign-in</summary>
+            <p id="mfa-status" style="margin-top: 8px"></p>
+          </details>
+          <details>
+            <summary>Sign out on all devices</summary>
+            <p style="margin-top: 8px">Ends every session, including phones and other browsers. You'll need to sign in again here too.</p>
+            <button type="button" class="secondary" id="sign-out-all">Sign out everywhere</button>
+          </details>
+        </section>
+
+        <section class="panel" id="preferences" aria-labelledby="preferences-title">
+          <h2 id="preferences-title">Preferences</h2>
+          <form id="preferences-form">
+            <fieldset style="border: 0; padding: 0; margin: 0">
+              <legend style="font-size: 12px; font-weight: 650; margin-bottom: 6px">Weight unit</legend>
+              <div class="choice">
+                <label><input type="radio" name="weight_unit" value="kg"> Kilograms (kg)</label>
+                <label><input type="radio" name="weight_unit" value="lb"> Pounds (lb)</label>
+              </div>
+            </fieldset>
+            <button type="submit" class="primary">Save preferences</button>
+          </form>
+        </section>
+
+        <section class="panel danger-zone" id="privacy" aria-labelledby="privacy-title">
+          <h2 id="privacy-title">Your data</h2>
+          <p>Download a copy of everything stored about you, or ask the club to delete your account.</p>
+          <div class="actions">
+            <button type="button" class="secondary" id="export-data">Download my data</button>
+            <button type="button" class="danger" id="delete-account">Request account deletion</button>
+          </div>
+          <p class="form-note" id="deletion-status" style="margin-top: 10px" hidden></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="club-footer"><p>Your pace. Your progress.</p><small>© 2026 FORM Athletic Club · Member area.</small></footer>
+</body>
+</html>

@@ -466,7 +466,7 @@
     const button = element('button', '', {
       type: 'button', class: 'member-gif-trigger', 'aria-label': 'View ' + exercise.name + ' demonstration'
     });
-    button.append(element('img', '', { src: guide.image, alt: '', loading: 'lazy', width: '110', height: '110' }),
+    button.append(element('img', '', { src: guide.image, alt: '', loading: 'lazy', decoding: 'async', width: '110', height: '110' }),
       element('span', 'View demo'));
     button.addEventListener('click', () => showDemo(guide, exercise.name));
     preview.append(button);

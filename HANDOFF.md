@@ -1,6 +1,8 @@
 # Handoff: FORM Training Schedule
 
-Last updated 2026-12-15. Latest commit when written: `4a5c7ac`. Working tree clean.
+Last updated 2026-12-15 (second pass). Latest commit when written: `2a3231e`. The new pages below are **not committed yet**.
+
+**Your main job, Codex:** connect the new owner dashboard, account page and password reset to Supabase. They run on sample data today. See [Connecting the new pages to Supabase](#connecting-the-new-pages-to-supabase).
 
 ## Rules from the owner — read first
 
@@ -8,7 +10,7 @@ These come straight from the repo owner. Follow them over anything else in this 
 
 1. **Do not touch `index.html`.** It is the original project and must stay as committed. Copy from it if you need to, but never edit it.
 2. **Supabase is the backend and stays linked.** Member progress is saved in the Supabase tables (`workout_sessions`, `workout_sets`, `workout_calendar_skips`). Do not replace that with browser storage, user metadata or anything else. Do not change the project URL, the key loading or the client setup in `signin.js`.
-3. **Current scope: layout and visuals only.** Styling plus header and footer markup. Do not change the JavaScript logic, the element IDs the scripts use, RPC calls or SQL without the owner asking.
+3. **Scope on the existing sign-in page: layout and visuals only.** Styling plus header and footer markup. Do not change the JavaScript logic in `signin.js` or `assets/workout-logging.js`, the element IDs they use, RPC calls or SQL without the owner asking. The owner **has** asked for the new pages (owner dashboard, account, password reset) to be connected, so that work is in scope.
 4. **No speculative fixes.** "If you can't fix anything, don't." Only change something you can show is broken and can verify. Say so when something can't be verified.
 5. **No database access.** The Supabase connector could not be signed in, and the owner does not want to change the project link. So the live database state is **unknown**: which migrations are applied, which programs exist. Don't assume. Ask, or say what you'd need.
 
@@ -23,6 +25,14 @@ A static site (GitHub Pages: `ramez961/Training-Schedule`) for FORM Athletic Clu
 | `assets/workout-logging.js` | Signed-in member view (`window.mountFormWorkout`): loads the member's `program_assignments`, shows the week calendar, starts workouts (`form_schedule_workout`), logs sets (`form_save_workout_set`), skip/undo (`form_skip_workout_today` / `form_undo_workout_skip`), reset (`form_reset_workout_checks`), training days (`form_set_training_days`). Builds its DOM in JS. |
 | `assets/member-schedule-planner.js` | `window.formBuildSkipPlanner(template, groups)`: the skip-and-rearrange planner, a generalised copy of the one inline in `index.html`. |
 | `assets/member-exercise-demos.js` | `window.formExercisePreview(exercise)`: GIF thumbnail plus demo dialog. Its guide data duplicates `FORM_GUIDES` in `index.html`. |
+| `owner.html` + `assets/owner.js` | **New.** Owner dashboard: stat tiles, workouts and payments charts, "Needs attention" list, searchable members table. Clicking a member's name opens a side panel to renew (record a payment), extend for free, suspend, cancel or reactivate. Runs on sample data. |
+| `account.html` + `assets/account.js` | **New.** Account page: profile, membership history, password change, two-step sign-in status, sign out everywhere, weight-unit preference, data download, deletion request. Runs on sample data. |
+| `reset-password.html` | **New.** Two steps: ask for an email, then (opened from the emailed link) set a new password. Script is inline. |
+| `404.html` | **New.** GitHub Pages "not found" page. Paths are absolute (`/Training-Schedule/…`) because Pages serves it at any depth. Only looks right on the live site. |
+| `assets/backend.js` | **New. The only file that should talk to Supabase for the new pages.** `window.FormBackend` with `owner`, `account` and `auth` groups. Every function has a comment naming the table, RPC or auth call to use. Today it returns in-memory sample data (`mode: 'preview'`). |
+| `assets/ui.js` | **New.** Shared helpers (`window.FormUI`): safe element builder (text only, no `innerHTML`), date and money formatting, the membership-status rule, toast, confirm dialog, the column chart. |
+| `assets/brand.css` | **New.** Fonts, tokens, club strip, header, footer, card, buttons and inputs, split out of `signin.css` so every page shares one cached file. `signin.css` now holds only sign-in-page styles and loads after it. |
+| `assets/app.css` | **New.** Styles for the dashboard and account pages. |
 | `assets/supabase-config.local.js` | **Gitignored.** Sets `window.formLocalSupabaseKey` for local use. Not deployed. |
 | `supabase/migrations/*.sql` | Six migrations: accounts and memberships (owner needs MFA/aal2), catalog and programs, workouts, private progress and photos, trainer access, member calendar controls. RLS on every table; all writes go through `security definer` functions with `search_path = ''`. |
 | `supabase/import-original-program.sql` | Imports the `index.html` program (Upper A, Lower A, Upper B, Lower B, Specialization) as a published program. |
@@ -41,6 +51,44 @@ Tried and fully reverted. Do not redo these:
 
 - Adding sign-in and per-account progress to `index.html` (broke rule 1).
 - Replacing the Supabase member view with an `index.html`-style checklist that saved to `auth.updateUser` user metadata (broke rule 2).
+
+### Second pass (not committed)
+
+- **New pages:** `owner.html`, `account.html`, `reset-password.html`, `404.html`, with `assets/backend.js`, `assets/ui.js`, `assets/owner.js`, `assets/account.js`, `assets/app.css`. They use the same branding as `index.html`. Every page shows a yellow "Preview data" banner while `FormBackend.mode` is `'preview'`; it disappears when you set `mode: 'live'`.
+- **`signin.html` links:** "Account" in the header, "Forgot your password?" under the sign-in button (inside `#sign-in`), and "Open the owner dashboard" at the top of `#activate-membership`, the form only owners see. No script changes. `signin.js` only looks these forms up by ID.
+- **Load time:** shared `assets/brand.css`; `preconnect` to jsDelivr and the Supabase project in `signin.html`; `decoding: 'async'` on the lazily loaded exercise GIFs. All new-page scripts use `defer`. On a local server the sign-in page loads in about the same time as before. It was already light: about 150 KB of its own files plus the 218 KB Supabase library. The preconnects only help on a real network, which wasn't measured.
+- **Exercise GIFs:** the owner asked that every needed GIF from `hasaneyldrm/exercises-dataset/videos` be in `assets/`. Checked: all 32 program exercises map to one of the 30 GIFs in `assets/exercises/` (two pairs share a GIF). Every referenced file exists and is a valid GIF, and none is unused. Nothing new was downloaded. They were not converted to a smaller format: no converter is installed, and `MEDIA-SOURCES.md` records that they are unedited.
+- **Tested in a browser on sample data:** renew moves an ended member to Active and the counts update. A renewal for a member whose access hasn't ended yet starts when the current period ends. Extending to an earlier date is refused with the database's own message. Suspend goes through the reason dialog. On the account page, mismatched passwords are blocked and profile saves work. Both password-reset steps work. No horizontal scrolling at 375px. Not tested: anything against the real Supabase project.
+
+## Connecting the new pages to Supabase
+
+Work only in `assets/backend.js`. The pages call these functions and depend only on their names and return shapes. Replace each body with the call named in its comment, then set `mode: 'live'`.
+
+1. **Load the client.** Add the same Supabase `<script>` that `signin.html` uses to `owner.html`, `account.html` and `reset-password.html`, before `backend.js`. Create the client with the same URL, key loading and `sessionStorage` `form:auth` storage as `signin.js`, so a session from the sign-in page carries over. Reuse that setup; don't invent a new one (rule 2).
+2. **Owner pages need the owner state.** `owner.requireOwner()` must call `form_access_state` and return `{ ok: true }` only for `'owner'`, which means the owner role plus MFA at aal2. Otherwise return `{ ok: false }` and the page goes to `signin.html`.
+3. **`owner.listMembers()`** returns `[{ id, first_name, last_name, contact_email, phone, created_at, memberships: [...], program: { title, starts_on } | null }]`. A single `profiles` select that embeds `memberships` and `program_assignments → programs(title)` works under the existing RLS. Leave out profiles that have an owner or trainer row in `user_roles`.
+4. **`owner.listCompletedWorkouts(sinceIso)`** returns `[{ member_id, workout_number, completed_at }]` from `workout_sessions` where `state = 'completed'`. The dashboard asks for the last 190 days. If the volume gets large, a `security definer` RPC that returns daily counts would be lighter; that's an owner decision.
+5. **Membership changes go through the existing RPCs:** `form_record_membership` (renew), `form_extend_membership`, `form_set_membership_status`. Pass the arguments named in the comments. The UI sends `endAt` as the exclusive end: midnight after the chosen last day, local time. That's the same rule `signin.js` already uses for the "Activate membership" form. The server's error messages are shown to the owner as they are.
+6. **Account:** `getAccount` combines `auth.getUser()`, `form_access_state`, the member's `profiles` row and their `memberships`. `updateProfile` updates the six columns members are allowed to change. `changePassword` uses `auth.updateUser({ password })`. Sign-out uses `auth.signOut({ scope: 'global' | 'local' })`.
+7. **Password reset:** use `auth.resetPasswordForEmail(email, { redirectTo: 'https://ramez961.github.io/Training-Schedule/reset-password.html' })`. Add that URL to Supabase Auth → URL configuration → Redirect URLs. On that page, create the client with `detectSessionInUrl: true`. Have `isRecoveryLink()` return true after the `PASSWORD_RECOVERY` auth event instead of `?mode=update`.
+
+**Needs the owner's decision first** (these need SQL, which rule 3 forbids without a request):
+
+- **Members can't read their own `memberships` rows** under current RLS. Only the owner can. The account page's Membership section needs a new read policy, or a `security definer` RPC that returns only the caller's periods.
+- **Preferences (`weight_unit`)** have nowhere to be stored. It could be a column on `profiles`, or kept per device.
+- **Data export** must gather the member's rows across tables. A single RPC is cleanest.
+- **Account deletion request** has no table or function. Options: a `deletion_requests` table, an email to the club, or an Edge Function. `profiles.id` uses `on delete restrict`, so real deletion also needs a plan for history and audit rows.
+- **Dashboard figures are computed in the browser** from the two lists above. That's fine at this club's size. An RPC can replace it later without changing the page.
+
+How the dashboard figures are defined (`assets/owner.js` → `figures()`):
+
+- **Active:** the member has an `active` period covering now (the same test as `form_private.has_active_membership`).
+- **Expiring:** active, and access ends within 7 days, counting back-to-back renewals.
+- **Ended:** access ended inside the chosen range.
+- **New:** first paid period started inside the range.
+- **Payments:** sum of `amount_paid` by `paid_on` inside the range, per currency, excluding cancelled periods.
+- **Renewal rate:** periods that ended in the range and were followed by a new period starting within 7 days.
+- Every figure is compared with the previous period of the same length.
 
 ## Open issues found by review (not fixed)
 
@@ -84,3 +132,7 @@ Check desktop (around 1200px wide) and mobile (375px). Confirm nothing scrolls s
 - Short messages, and often sends a new instruction in the middle of a task. Re-read the latest message before continuing.
 - Commits with the message "opt". Commit only when asked; the owner usually commits themselves.
 - Wants honesty about what was and wasn't verified, especially anything that needs the live Supabase project.
+
+## Previewing the new pages
+
+Serve the repo with the `serve.ps1` above, then open `owner.html`, `account.html` (add `?role=owner` to see the owner variant), `reset-password.html` and `reset-password.html?mode=update`. They need no stub, since `assets/backend.js` holds its own sample data: 36 members, generated the same way on every load relative to today. Sample changes are lost on reload.
