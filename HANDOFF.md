@@ -136,3 +136,7 @@ Check desktop (around 1200px wide) and mobile (375px). Confirm nothing scrolls s
 ## Previewing the new pages
 
 Serve the repo with the `serve.ps1` above, then open `owner.html`, `account.html` (add `?role=owner` to see the owner variant), `reset-password.html` and `reset-password.html?mode=update`. They need no stub, since `assets/backend.js` holds its own sample data: 36 members, generated the same way on every load relative to today. Sample changes are lost on reload.
+
+## Exercise GIF library
+
+At the owner's request, all 1,324 GIFs from `hasaneyldrm/exercises-dataset/videos` (127 MB) are in `assets/exercises/library/`, under their original names. `index.json` there maps each file to its exercise name, body part, equipment and target muscle (216 KB). No page uses the library yet; the member view still uses the 30 named GIFs in `assets/exercises/`. To use a new demo, add an entry to `guides` and `aliases` in `assets/member-exercise-demos.js`, pointing at a library file. **Local only, on purpose:** the folder is in `.gitignore`, at the owner's decision. Committing it would make the repo about 127 MB larger, and publishing all of Gym visual's media needs the owner's own permission (see `assets/exercises/library/README.md`). It exists only on the owner's machine, so a fresh clone won't have it. To use a library GIF on the site, copy that one file into `assets/exercises/` under a readable name and commit just that file, as was done for the current 30.

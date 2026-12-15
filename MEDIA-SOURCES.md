@@ -38,3 +38,7 @@ Exercise names in the source are not always reliable. Selected poses were review
 | reverse-pushdown | 0207 | [cable reverse-grip pushdown](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0207-VjYliFZ.gif) |
 | bulgarian-split-squat | 0410 | [dumbbell single leg split squat](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0410-qx4fgX7.gif) |
 | seated-curl | 1677 | [dumbbell seated bicep curl](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1677-xiA6lRr.gif) |
+
+## Full library (2026-12-15)
+
+All 1,324 GIFs from the dataset's `videos/` folder are also in `assets/exercises/library/`, with a name index (`index.json`). See `assets/exercises/library/README.md`. The 30 files above were checked byte-for-byte against the originals: all identical. The same licence conditions apply, to all 1,324 files. The library folder is in `.gitignore`: it stays on the owner's machine and is not published.
