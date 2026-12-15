@@ -21,6 +21,8 @@
     let selected = today;
     let days = new Set(assignment.days.map(day => day.iso_weekday));
     let weekSessions = [];
+    let skips = [];
+    let controlsAvailable = false;
     const available = new Map();
     for (const prescription of assignment.program.workouts) {
       const entries = available.get(prescription.workout_number) || [];
@@ -49,7 +51,7 @@
     async function loadWeek() {
       const monday = shiftDate(selected, 1 - isoWeekday(selected));
       const { data, error } = await client.from('workout_sessions')
-        .select(sessionFields)
+        .select(controlsAvailable ? sessionFields.replace('load_unit, notes)', 'load_unit, notes, checked)') : sessionFields)
         .eq('member_id', memberId)
         .gte('scheduled_on', monday)
         .lte('scheduled_on', shiftDate(monday, 6))
@@ -58,6 +60,101 @@
         .abortSignal(signal);
       if (error) throw error;
       weekSessions = data;
+    }
+
+
+    async function loadSkips() {
+      const {data,error} = await client.from('workout_calendar_skips')
+        .select('skipped_on, restored_on, plan')
+        .eq('assignment_id', assignment.id).is('undone_at',null)
+        .gte('skipped_on',shiftDate(today,-64)).order('skipped_on',{ascending:false})
+        .abortSignal(signal);
+      if (error?.code === 'PGRST205' || error?.code === '42P01') return;
+      if (error) throw error;
+      controlsAvailable = true;
+      skips = data;
+    }
+
+    function overrideFor(date) {
+      const latest = skips.find(skip => skip.skipped_on <= date);
+      return latest?.plan[date];
+    }
+
+    function plannedFor(date) {
+      if (date < assignment.starts_on || (assignment.ends_before && date >= assignment.ends_before)) return null;
+      const adjusted = overrideFor(date);
+      if (adjusted === null) return null;
+      if (adjusted === undefined) return workoutForDay(isoWeekday(date));
+      const entries = available.get(adjusted);
+      return entries ? [adjusted, entries] : null;
+    }
+
+    function showSkipPreview() {
+      const index = number => workouts.findIndex(([id]) => id === number);
+      const groupNames = workouts.map(([,entries]) => /lower|leg/i.test(entries[0].workout_title) ? 'lower' : 'upper');
+      const template = weekdays.map((_,i) => {
+        const planned = workoutForDay(i+1);
+        return planned ? index(planned[0]) : null;
+      });
+      const planner = window.formBuildSkipPlanner(template,groupNames);
+      const planned = plannedFor(today);
+      let preview;
+      try {
+        preview = planner.plan(today, index(planned[0]), date => {
+          const entry = plannedFor(date);
+          return entry ? index(entry[0]) : null;
+        }, [today]);
+        if (assignment.ends_before && preview.restored > assignment.ends_before) throw new Error();
+      } catch {
+        status.textContent = 'No recovery-safe rearrangement fits this assignment. Your calendar is unchanged.';
+        return;
+      }
+      const plan = Object.fromEntries(Object.entries(preview.changes).map(([date,n]) =>
+        [date,n === null ? null : workouts[n][0]]));
+      const dialog = element('dialog', '', { class:'form-member-demo', 'aria-label':'Skip today preview' });
+      dialog.append(heading('Skip today?'), element('p','Review the next 14 days before confirming.'));
+      const list = element('ol');
+      for(let offset=0;offset<14;offset++){
+        const day=shiftDate(today,offset);
+        const entry=Object.hasOwn(plan,day) ? available.get(plan[day]) : plannedFor(day)?.[1];
+        list.append(element('li',day+' · '+(offset===0?'Skipped':entry?.[0].workout_title||'Rest')));
+      }
+      const cancel = element('button','Cancel',{type:'button',class:'secondary',autofocus:''});
+      const apply = element('button','Skip and rearrange',{type:'button',class:'primary'});
+      const buttons = element('div','',{class:'actions'});
+      buttons.append(cancel,apply);
+      dialog.append(list,buttons);
+      cancel.addEventListener('click',()=>dialog.close());
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      apply.addEventListener('click',()=>{
+        dialog.close();
+        void save(async()=>{
+          await rpc('form_skip_workout_today',{assignment:assignment.id,plan,restored_on:preview.restored});
+          await loadSkips();
+          if(!signal.aborted) render();
+        },'Workout skipped. Your upcoming calendar was rearranged.','Could not skip today. Check that no workout has already started in this period.');
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
+    function skipControls() {
+      const panel=element('div','',{class:'actions'});
+      if (!controlsAvailable || selected !== today) return panel;
+      if (skips.some(skip=>skip.skipped_on===today)) {
+        const undo=element('button','Undo last skip',{type:'button',class:'secondary'});
+        undo.addEventListener('click',()=>void save(async()=>{
+          await rpc('form_undo_workout_skip',{assignment:assignment.id});
+          await loadSkips();
+          if(!signal.aborted) render();
+        },'Skip undone.','Could not undo this skip. A workout may already have started.'));
+        panel.append(undo);
+      } else if (plannedFor(today) && !weekSessions.some(session=>session.scheduled_on===today)) {
+        const skip=element('button','Skip today',{type:'button',class:'secondary'});
+        skip.addEventListener('click',showSkipPreview);
+        panel.append(skip);
+      }
+      return panel;
     }
 
     async function save(action, success, failure) {
@@ -133,7 +230,7 @@
         const date = shiftDate(startDate, index);
         const saved = weekSessions.find(session => session.scheduled_on === date);
         const label = saved ? (saved.state === 'completed' ? 'Completed' : 'In progress')
-          : workoutForDay(index + 1)?.[1][0].workout_title || 'Rest';
+          : overrideFor(date) === null ? 'Skipped' : plannedFor(date)?.[1][0].workout_title || 'Rest';
         const day = element('button', '', {
           type: 'button', 'aria-pressed': String(date === selected), 'data-member-date': date
         });
@@ -190,9 +287,9 @@
     function startPanel() {
       const panel = element('section', '', { class: 'workout-panel' });
       if (!workouts.length) return panel;
-      const planned = workoutForDay(isoWeekday(selected));
+      const planned = plannedFor(selected);
       if (!planned) {
-        panel.append(heading('Rest day'), element('p', 'No workout scheduled.'));
+        panel.append(heading(overrideFor(selected) === null ? 'Workout skipped' : 'Rest day'), element('p', 'No workout scheduled.'));
         if (!days.size) panel.append(element('p', 'Set your training days to plan your week.'));
         return panel;
       }
@@ -225,7 +322,7 @@
         }
         if (!signal.aborted) render();
       }, 'Workout ready.', 'Could not open today’s workout. Try again.'));
-      if (workouts.length > 1) panel.append(picker);
+      if (workouts.length > 1 && overrideFor(selected) === undefined) panel.append(picker);
       panel.append(preview);
       if (selected === today) panel.append(start);
       else if (selected > today) panel.append(element('p', 'You can start this workout on its training day.'));
@@ -277,7 +374,7 @@
         }
         for (let number = 1; number <= exercise.sets; number++) {
           const saved = existing.find(set => set.set_number === number);
-          const row = { saved, dirty: false };
+          const row = { saved: Boolean(saved && saved.checked !== false), dirty: false };
           rows.push(row);
           const form = element('form', '', { class: 'workout-set' });
           const reps = element('input', '', { type: 'number', min: '1', max: '32767', step: '1', required: '' });
@@ -290,7 +387,7 @@
           loadLabel.append(load);
           const unitLabel = element('label', 'Unit');
           unitLabel.append(unit);
-          const button = element('button', saved ? 'Update set' : 'Save set', { type: 'submit', class: 'secondary' });
+          const button = element('button', row.saved ? 'Update set' : 'Save set', { type: 'submit', class: 'secondary' });
           if (saved) {
             reps.value = saved.reps;
             load.value = saved.load ?? '';
@@ -325,6 +422,18 @@
         panel.append(card);
       }
       if (editable) {
+        if (controlsAvailable) {
+          const reset = element('button', 'Reset this workout', {type:'button',class:'secondary'});
+          reset.addEventListener('click', () => {
+            if (!window.confirm('Clear the saved set checks for this workout? Your weights and reps stay saved.')) return;
+            void save(async()=>{
+              await rpc('form_reset_workout_checks',{session:session.id});
+              await loadWeek();
+              if(!signal.aborted) render();
+            },'Set checks cleared. Weights and reps are still saved.','Could not reset this workout.');
+          });
+          panel.append(reset);
+        }
         meter = element('progress', '', { 'aria-label': 'Saved sets', max: String(rows.length || 1) });
         meter.value = rows.filter(row => row.saved).length;
         panel.prepend(meter);
@@ -347,7 +456,7 @@
 
     function render() {
       controls = element('fieldset', '', { class: 'workout-controls' });
-      controls.append(calendarPanel());
+      controls.append(calendarPanel(), skipControls());
       const settings = element('details', '', { class: 'member-training-settings' });
       settings.open = days.size === 0;
       settings.append(element('summary', 'Training days'), preferences());
@@ -359,6 +468,7 @@
 
     root.replaceChildren(element('p', 'Loading workout log…'));
     try {
+      await loadSkips();
       await loadWeek();
       if (!signal.aborted) render();
     } catch {
