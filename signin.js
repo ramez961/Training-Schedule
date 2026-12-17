@@ -4,6 +4,9 @@
   const projectUrl = 'https://bpzyecaavzdfxxceqwwh.supabase.co';
   const byId = id => document.getElementById(id);
   const form = byId('sign-in');
+  const inviteForm = byId('invite-setup');
+  const setupKey = 'form:member-setup';
+  let inviteToken;
   const retry = byId('retry');
   const signOut = byId('sign-out');
   const memberSignOut = byId('member-sign-out');
@@ -38,6 +41,7 @@
   const screens = {
     service_error: ['Sign in', 'The sign-in service is unavailable.'],
     signed_out: ['Sign in', 'Use the email and password you set for FORM.'],
+    invite: ['Set up your account', 'Choose a password you can use to sign in to FORM.'],
     checking: ['Sign in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
     active: ['Your training checklist', 'Loading your workouts…'],
@@ -52,6 +56,7 @@
     byId('title').textContent = title;
     byId('description').textContent = description;
     form.hidden = state !== 'signed_out';
+    inviteForm.hidden = state !== 'invite';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
     programRequest?.abort();
@@ -62,7 +67,7 @@
     retry.hidden = !['renewal_required', 'unavailable', 'active', 'waiting_program', 'scheduled_program'].includes(state) || !client;
     retry.classList.toggle('primary', !waitingForProgram);
     retry.classList.toggle('secondary', waitingForProgram);
-    signOut.hidden = !client || waitingForProgram || ['service_error', 'signed_out', 'checking'].includes(state);
+    signOut.hidden = !client || waitingForProgram || ['service_error', 'signed_out', 'checking', 'invite'].includes(state);
     error.textContent = message;
     error.hidden = !message;
     document.querySelector('.card').setAttribute('aria-busy', String(state === 'checking'));
@@ -371,9 +376,17 @@
           detectSessionInUrl: false
         }
       });
+      inviteToken = new URLSearchParams(location.hash.slice(1)).get('invite');
+      if (inviteToken) {
+        history.replaceState(null, '', location.pathname + location.search);
+        show('invite');
+        return;
+      }
       const { data, error: failure } = await client.auth.getSession();
       if (failure) {
         show('unavailable', 'FORM could not restore your session. Try again or sign out.');
+      } else if (data.session?.user.id === sessionStorage.getItem(setupKey)) {
+        show('invite');
       } else if (data.session) {
         await checkAccess();
       } else {
@@ -384,6 +397,52 @@
       show('service_error', 'Could not start sign-in. Check your connection and try again.');
     }
   }
+
+  inviteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const newPassword = byId('invite-password');
+    const confirmPassword = byId('invite-confirm-password');
+    const submit = inviteForm.querySelector('button');
+    if (submit.disabled) return;
+    if (newPassword.value !== confirmPassword.value) {
+      setError('The passwords do not match.');
+      confirmPassword.focus();
+      return;
+    }
+    submit.disabled = true;
+    setError('');
+    try {
+      if (inviteToken) {
+        const { data, error: failure } = await client.auth.verifyOtp({ token_hash: inviteToken, type: 'invite' });
+        if (failure || !data.session) {
+          setError(failure?.code === 'otp_expired'
+            ? 'This setup link expired. Ask the owner for a new link.'
+            : 'The setup link could not be verified. Try again or ask the owner for a new link.');
+          return;
+        }
+        sessionStorage.setItem(setupKey, data.session.user.id);
+        inviteToken = undefined;
+      }
+
+      const { data: { session }, error: sessionError } = await client.auth.getSession();
+      if (sessionError || !session || session.user.id !== sessionStorage.getItem(setupKey)) {
+        setError('Open your setup link again to continue.');
+        return;
+      }
+      const { error: failure } = await client.auth.updateUser({ password: newPassword.value });
+      if (failure) {
+        setError(failure.code === 'weak_password' ? 'Choose a stronger password.' : 'Could not set your password. Try again.');
+        return;
+      }
+      sessionStorage.removeItem(setupKey);
+      inviteForm.reset();
+      await checkAccess();
+    } catch {
+      setError('Account setup could not finish. Try again.');
+    } finally {
+      submit.disabled = false;
+    }
+  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();

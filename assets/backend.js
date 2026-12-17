@@ -131,6 +131,15 @@
       ...training,
       requireOwner: async () => ({ ok: (await sessionRole()) === 'owner' }),
 
+      async addMember(details) {
+        const { data, error } = await connection().functions.invoke('add-member', { body: details });
+        if (error || !data?.token || !data?.memberId) {
+          const reason = error?.context instanceof Response ? await error.context.json().catch(() => null) : null;
+          throw new Error(reason?.message || 'Could not add the member. Try again.');
+        }
+        return data;
+      },
+
       listWaitingMembers: () => pages(() => connection().rpc('form_members_waiting_for_program').order('id')),
 
       async listMembers() {

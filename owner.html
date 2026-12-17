@@ -15,11 +15,11 @@
   <link rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
   <script src="assets/supabase-config.js" defer></script>
-  <script src="assets/backend.js?v=member-dashboard-2" defer></script>
+  <script src="assets/backend.js?v=add-member-1" defer></script>
   <script src="assets/progress-photos.js?v=dashboard-ui-1" defer></script>
   <script src="assets/ui.js" defer></script>
   <script src="assets/coaching.js" defer></script>
-  <script src="assets/owner.js?v=membership-ui-1" defer></script>
+  <script src="assets/owner.js?v=add-member-1" defer></script>
 </head>
 <body data-owner-dashboard aria-busy="true">
   <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -53,6 +53,7 @@
         </div>
         <div class="toolbar">
           <span class="updated" id="updated" aria-live="polite"></span>
+          <button type="button" class="primary" id="add-member">Add member</button>
           <button type="button" class="secondary small" id="refresh">Refresh</button>
         </div>
       </div>
@@ -133,6 +134,32 @@
       <article class="panel" id="member-panel"></article>
     </section>
   </main>
+
+  <dialog class="app-dialog" id="add-member-dialog" aria-labelledby="add-member-title">
+    <h2 id="add-member-title">Add member</h2>
+    <form id="add-member-form">
+      <label for="add-first-name">First name</label>
+      <input id="add-first-name" name="firstName" type="text" maxlength="80" required>
+      <label for="add-last-name">Last name</label>
+      <input id="add-last-name" name="lastName" type="text" maxlength="80" required>
+      <label for="add-email">Email</label>
+      <input id="add-email" name="email" type="email" maxlength="254" required>
+      <button type="submit" class="primary">Create setup link</button>
+    </form>
+    <div id="add-member-result" hidden>
+      <p>Share this one-time link privately with the member so they can set their password.</p>
+      <label for="member-setup-link">Setup link</label>
+      <input id="member-setup-link" type="text" readonly>
+      <div class="actions">
+        <button type="button" class="secondary" id="copy-member-link">Copy link</button>
+        <a class="secondary button-link" id="open-added-member">Open member</a>
+      </div>
+    </div>
+    <p id="add-member-status" class="form-note" role="status"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="close-add-member">Close</button>
+    </div>
+  </dialog>
 
   <footer class="club-footer"><p>Your pace. Your progress.</p><small>© 2026 FORM Athletic Club · Owner area.</small></footer>
 </body>

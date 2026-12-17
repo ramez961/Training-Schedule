@@ -576,7 +576,64 @@
     renderMembers();
   }
 
+  function bindAddMember() {
+    const dialog = $('add-member-dialog');
+    const form = $('add-member-form');
+    const result = $('add-member-result');
+    const status = $('add-member-status');
+    const link = $('member-setup-link');
+    const openMember = $('open-added-member');
+    const submit = form.querySelector('button[type=submit]');
+    const close = $('close-add-member');
+
+    $('add-member').addEventListener('click', () => dialog.showModal());
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('cancel', event => {
+      if (submit.disabled) event.preventDefault();
+    });
+    dialog.addEventListener('close', () => {
+      form.reset();
+      form.hidden = false;
+      result.hidden = true;
+      status.textContent = '';
+      link.value = '';
+      openMember.removeAttribute('href');
+    });
+    $('copy-member-link').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link.value);
+        status.textContent = 'Link copied.';
+      } catch {
+        link.select();
+        status.textContent = 'Select and copy the setup link.';
+      }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = close.disabled = true;
+      status.textContent = 'Creating setup link…';
+      try {
+        const { memberId, token } = await B.addMember(Object.fromEntries(new FormData(form)));
+        const setup = new URL('./', location.href);
+        setup.hash = new URLSearchParams({ invite: token }).toString();
+        link.value = setup.href;
+        openMember.href = memberUrl(memberId);
+        form.hidden = true;
+        result.hidden = false;
+        status.textContent = 'Member added.';
+        $('copy-member-link').focus();
+        void load();
+      } catch (error) {
+        status.textContent = error.message || 'Could not add the member. Try again.';
+      } finally {
+        submit.disabled = close.disabled = false;
+      }
+    });
+  }
+
   async function start() {
+    bindAddMember();
     document.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
       state.range = Number(button.dataset.range);
       document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));

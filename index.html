@@ -28,7 +28,7 @@
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
   <script defer src="assets/account.js?v=dashboard-ui-1"></script>
-  <script defer src="signin.js?v=dashboard-ui-1"></script>
+  <script defer src="signin.js?v=add-member-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -78,6 +78,13 @@
           <button class="primary" type="submit">Verify</button>
         </form>
       </div>
+      <form id="invite-setup" hidden>
+        <label for="invite-password">New password</label>
+        <input id="invite-password" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="invite-confirm-password">Confirm password</label>
+        <input id="invite-confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="submit" class="primary">Set password</button>
+      </form>
       <p id="error" role="alert" hidden></p>
       <div class="actions">
         <button id="waiting-training-days" class="primary" type="button" hidden>Choose training days</button>
