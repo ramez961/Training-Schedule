@@ -10,9 +10,12 @@
   <link rel="icon" href="/Training-Schedule/assets/form-mark-96.webp" type="image/webp">
   <link rel="stylesheet" href="/Training-Schedule/assets/brand.css">
   <script>
-    const previousPage = location.pathname.match(/^/Training-Schedule/(account|signin|trainer|reset-password).html$/i);
-    if (previousPage) {
-      location.replace('/Training-Schedule/' + (previousPage[1].toLowerCase() === 'account' ? '#my-account' : ''));
+    const root = '/Training-Schedule/';
+    const page = location.pathname.toLowerCase();
+    if (page === (root + 'account.html').toLowerCase()) {
+      location.replace(root + '#my-account');
+    } else if (['signin.html', 'trainer.html', 'reset-password.html'].some(file => page === (root + file).toLowerCase())) {
+      location.replace(root);
     }
   </script>
 </head>

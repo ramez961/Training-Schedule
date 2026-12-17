@@ -154,28 +154,33 @@
     }));
   }
 
-  function renderWaitingMembers() {
-    const members = new Map(state.members.map(member => [member.id, member]));
-    const waiting = state.waitingMembers.map(row => ({ ...row, member: members.get(row.id) }));
-    $('waiting-program-count').textContent = '(' + waiting.length + ')';
-    $('waiting-program-members').replaceChildren(...(waiting.length ? waiting.map(member =>
-      h('li', {}, h('a', { class: 'name-link', href: memberUrl(member.id) }, (member.member && fullName(member.member) !== 'Unnamed member' && fullName(member.member)) || member.login_email || member.id),
-        h('a', { class: 'secondary small', href: memberUrl(member.id, '#member-program') }, 'Assign program')))
-      : [h('li', {}, 'No members waiting for a program.')]));
-  }
-
   function renderAttention() {
+    const members = new Map(state.members.map(member => [member.id, member]));
+    const waiting = state.waitingMembers;
+    const notice = $('waiting-program-notice');
+    const summary = waiting.length === 1 ? '1 member is waiting for a program.' :
+      waiting.length + ' members are waiting for a program.';
+    if (notice.textContent !== summary) notice.textContent = summary;
+    notice.hidden = waiting.length === 0;
+    const requests = waiting.map(row => {
+      const member = members.get(row.id);
+      const name = member ? fullName(member) : '';
+      const label = (name !== 'Unnamed member' && name) || row.login_email || row.id;
+      return h('li', { class: 'attention-request' },
+        h('a', { class: 'name-link', href: memberUrl(row.id) }, label),
+        h('a', { class: 'secondary small', href: memberUrl(row.id, '#member-program') }, 'Assign program'));
+    });
     const now = Date.now();
     const rows = state.members.map(m => ({ m, status: membershipStatus(m.memberships, now) }))
       .filter(({ status }) => status.key === 'expiring' || (status.key === 'ended' && now - status.coveredUntil <= 14 * DAY))
       .sort((a, b) => a.status.coveredUntil - b.status.coveredUntil)
       .slice(0, 6);
     const list = $('attention');
-    if (!rows.length) {
-      list.replaceChildren(h('li', { class: 'empty' }, 'Nothing needs attention. No memberships end in the next 7 days.'));
+    if (!rows.length && !requests.length) {
+      list.replaceChildren(h('li', { class: 'empty' }, 'Nothing needs attention.'));
       return;
     }
-    list.replaceChildren(...rows.map(({ m, status }) => h('li', {},
+    list.replaceChildren(...requests, ...rows.map(({ m, status }) => h('li', {},
       h('a', { class: 'name-link', href: memberUrl(m.id) }, fullName(m)),
       statusBadge(status),
       h('span', { class: 'muted' }, `${status.key === 'ended' ? 'Ended' : 'Ends'} ${relativeDays(lastAccessDay(new Date(status.coveredUntil).toISOString()))}`),
@@ -532,7 +537,6 @@
     renderStats();
     renderCharts();
     renderAttention();
-    renderWaitingMembers();
     renderMembers();
   }
 
@@ -571,7 +575,7 @@
       if (document.hidden || state.loading || $('owner-dashboard').hidden) return;
       try {
         state.waitingMembers = await B.listWaitingMembers();
-        renderWaitingMembers();
+        renderAttention();
       } catch {
         // Retain the last confirmed queue until the next refresh.
       }

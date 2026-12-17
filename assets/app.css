@@ -192,3 +192,5 @@
   .account-metrics .stat-label { font-size: 11px; }
   .account-metrics .stat-value { font-size: 20px; }
 }
+.attention-notice { margin: 12px 0 4px; padding: 10px 12px; border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; }
+.attention .attention-request { grid-template-columns: minmax(0, 1fr) auto; }
