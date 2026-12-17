@@ -84,7 +84,6 @@
     };
   }
 
-  window.formPhotoBackend = photos;
   window.formRecordBackend = records;
   if (document.body.hasAttribute('data-member-signin')) return;
 
@@ -253,6 +252,7 @@
         notice_version: version, acknowledged: true, answers: { current_injuries: text }
       }),
       records: () => records(client()),
+      photos: memberId => photos(client(), memberId),
       changePassword: password => read(client().auth.updateUser({ password })),
       signOut
     };

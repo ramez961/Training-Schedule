@@ -172,3 +172,23 @@
 .coaching-weekdays legend { font-size: 13px; font-weight: 650; margin: 0 0 5px; }
 .coaching-weekdays label { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
 .coaching-weekdays input[type=checkbox] { width: auto; }
+
+.member-account .account-overview {
+  display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: clamp(24px, 5vw, 40px); margin-bottom: 24px; border: 1px solid var(--line);
+  border-top: 4px solid var(--green); border-radius: 10px; background: #fff;
+}
+.account-overview h1 { margin: 0; font-size: clamp(32px, 6vw, 48px); line-height: 1.1; }
+.account-overview p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.account-overview p:empty { display: none; }
+.account-metrics { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0 0 24px; }
+.account-metrics .stat { text-decoration: none; min-height: 104px; }
+.member-account .account-nav { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.member-account #photos .photo-form { max-width: none; padding: 16px; border-radius: 8px; background: var(--surface); }
+.member-account #photos .photo-list { margin-bottom: 0; }
+@media (max-width: 480px) {
+  .account-metrics { gap: 6px; }
+  .account-metrics .stat { min-height: 88px; padding: 10px 8px; }
+  .account-metrics .stat-label { font-size: 11px; }
+  .account-metrics .stat-value { font-size: 20px; }
+}

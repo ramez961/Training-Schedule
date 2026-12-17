@@ -37,7 +37,7 @@
     }
   }
 
-  function mount(root, backend, { signal, captureDate }) {
+  function mount(root, backend, { signal, captureDate, onList }) {
     const status = node('p', '', { class: 'photo-status', role: 'status' });
     const list = node('ul', '', { class: 'photo-list' });
     const preview = node('figure', '', { class: 'photo-preview', hidden: '' });
@@ -111,6 +111,7 @@
           return row;
         }));
         if (!photos.length) list.append(node('li', 'No progress photos yet.'));
+        onList?.(photos);
         return true;
       } catch {
         if (!signal.aborted && request === listRequest) {
@@ -167,26 +168,5 @@
     void refresh().then(loaded => { if (loaded) status.textContent = ''; });
   }
 
-  function openMemberDialog(root, backend, sessionSignal, captureDate) {
-    const dialog = node('dialog', '', { class: 'progress-photo-dialog', 'aria-labelledby': 'progress-photo-title' });
-    const heading = node('h2', 'Progress photos', { id: 'progress-photo-title' });
-    const close = node('button', 'Close', { type: 'button', class: 'reset' });
-    const content = node('div', '', { class: 'progress-photo-gallery' });
-    const lifecycle = new AbortController();
-    dialog.append(heading, content, close);
-    root.append(dialog);
-    close.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
-      lifecycle.abort();
-      dialog.remove();
-    }, { once: true });
-    sessionSignal.addEventListener('abort', () => {
-      lifecycle.abort();
-      dialog.close();
-    }, { signal: lifecycle.signal });
-    mount(content, backend, { signal: lifecycle.signal, captureDate });
-    dialog.showModal();
-  }
-
-  window.FormProgressPhotos = { mount, openMemberDialog };
+  window.FormProgressPhotos = { mount };
 })();

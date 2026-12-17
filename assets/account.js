@@ -7,6 +7,7 @@
   let account;
   let notice;
   let loading = false;
+  let photoSession;
 
   function showAge() {
     const birth = $('birth-date').value;
@@ -34,6 +35,23 @@
     $('birth-date').max = localDay();
     $('height').value = account.height?.height_cm ?? '';
     showAge();
+    renderHeight();
+  }
+
+  function renderHeight() {
+    $('account-height-value').textContent = account.height ?
+      formatNumber(Number(account.height.height_cm)) + ' cm' : '—';
+  }
+
+  function mountProgressPhotos() {
+    photoSession?.abort();
+    photoSession = new AbortController();
+    const root = $('account-photos');
+    root.replaceChildren();
+    window.FormProgressPhotos.mount(root, B.photos(account.profile.id), {
+      signal: photoSession.signal, captureDate: localDay,
+      onList: photos => { $('account-photo-count').textContent = formatNumber(photos.length); }
+    });
   }
 
   async function loadInjury() {
@@ -58,6 +76,7 @@
     const root = $('personal-records');
     try {
       const records = await B.records().list(account.profile.id);
+      $('account-record-count').textContent = formatNumber(records.length);
       root.replaceChildren(...(records.length ? [h('table', { class: 'mini-table' },
         h('thead', {}, h('tr', {}, ['Exercise', 'PR', 'Date', ''].map(label => h('th', { scope: 'col' }, label)))),
         h('tbody', {}, records.map(record => {
@@ -117,6 +136,7 @@
       await B.saveHeight(account.profile.id, height, localDay());
       account.height = { height_cm: height };
     }
+    renderHeight();
     return 'Height saved.';
   });
   bindForm('injury-form', 'injury-status', async () => {
@@ -157,6 +177,8 @@
       renderProfile();
       $('username-hint').value = account.email || '';
       $('account-content').hidden = false;
+      $('account-photo-shortcut').hidden = false;
+      mountProgressPhotos();
       await Promise.all([loadInjury(), loadRecords()]);
     } catch {
       $('account-error').hidden = false;
@@ -173,6 +195,9 @@
     event.target.disabled = true;
     try {
       await B.signOut();
+      photoSession?.abort();
+      $('account-content').hidden = true;
+      $('account-photo-shortcut').hidden = true;
       location.replace('./');
     } catch {
       toast('Could not sign out. Try again.', 'bad');

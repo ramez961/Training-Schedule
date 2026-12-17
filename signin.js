@@ -7,7 +7,6 @@
   const retry = byId('retry');
   const signOut = byId('sign-out');
   const memberSignOut = byId('member-sign-out');
-  const memberPhotos = byId('member-photos');
   const memberMenu = byId('member-menu');
   const memberMenuButton = memberMenu.querySelector('summary');
   const checklist = byId('member-checklist');
@@ -23,7 +22,6 @@
   let pendingFactor;
   let client;
   let programRequest;
-  let photoAccess;
   let trainingDayDefaults = [];
   let waitingForProgram = false;
   let waitingProgramStart = null;
@@ -98,7 +96,6 @@
     checklist.hidden = !visible;
     memberMenu.hidden = !visible;
     if (!visible) memberMenu.open = false;
-    if (!visible) photoAccess = undefined;
     document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
     if (!visible) checklist.replaceChildren();
   }
@@ -159,7 +156,6 @@
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
       if (!signal.aborted) {
-        photoAccess = { backend: window.formPhotoBackend(client, memberId), signal, today };
         showMemberChecklist(true);
       }
     } catch {
@@ -180,14 +176,6 @@
       memberMenuButton.focus();
     }
   });
-  memberPhotos.addEventListener('click', () => {
-    if (photoAccess) {
-      memberMenu.open = false;
-      memberMenuButton.focus();
-      window.FormProgressPhotos.openMemberDialog(checklist, photoAccess.backend, photoAccess.signal, photoAccess.today);
-    }
-  });
-
   async function openTrainingDays() {
     memberMenu.open = false;
     trainingDaysStatus.textContent = 'Loading training days…';
