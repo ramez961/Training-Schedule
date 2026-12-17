@@ -326,6 +326,9 @@
     const memberWorkouts = state.workouts.filter(w => w.member_id === m.id).sort((a, b) => b.completed_at.localeCompare(a.completed_at));
     const recent = memberWorkouts.filter(w => Date.parse(w.completed_at) >= now - 30 * DAY).length;
 
+    const section = (id, title, ...content) => h('section', { class: 'panel-section', 'aria-labelledby': id },
+      h('h3', { id }, title), ...content);
+
     // Renew (paid): form_record_membership
     const endInput = h('input', { id: 'renew-end', type: 'date', required: true, min: localDay(new Date(renewStart.getTime() + DAY)) });
     const amount = h('input', { id: 'renew-amount', type: 'number', min: '0.01', step: '0.01', required: true, inputmode: 'decimal', placeholder: lastPeriod ? String(lastPeriod.amount_paid) : '' });
@@ -386,16 +389,16 @@
         void act(() => B.extendMembership({ periodId: latest.id, newEndAt: endOfAccess(extendEnd.value).toISOString(), reason: reason.value.trim() }),
           `Extended to ${formatDate(endOfAccess(extendEnd.value).getTime() - 1)}.`);
       });
-      extendBlock = h('details', { class: 'panel-more' }, h('summary', {}, 'Extend for free'), extendForm);
+      extendBlock = section('extend-title', 'Extend for free', extendForm);
     }
 
     // Suspend / cancel / reactivate: form_set_membership_status
     let statusBlock = null;
     if (currentPeriod && currentPeriod.status !== 'cancelled') {
       const choices = [['suspended', 'Suspend'], ['cancelled', 'Cancel'], ['active', 'Reactivate']].filter(([v]) => v !== currentPeriod.status);
-      statusBlock = h('details', { class: 'panel-more' }, h('summary', {}, 'Suspend or cancel'),
+      statusBlock = section('membership-status-title', 'Membership status',
         h('p', { class: 'form-note' }, 'Changes the status of the current period, or the next period if there is no current one. Cancelling cannot be undone here.'),
-        h('div', { class: 'actions' }, choices.map(([value, label]) => h('button', {
+        h('div', { class: 'actions membership-status-actions' }, choices.map(([value, label]) => h('button', {
           type: 'button', class: value === 'cancelled' ? 'danger' : 'secondary',
           onclick: async () => {
             const reason = await confirmDialog({
@@ -405,7 +408,7 @@
             });
             if (reason) await act(() => B.setMembershipStatus({ periodId: currentPeriod.id, status: value, reason }), `Membership ${value === 'active' ? 'reactivated' : value}.`);
           }
-        }, label))));
+        }, label + ' membership'))));
     }
 
     const history = h('table', { class: 'mini-table' },
@@ -425,8 +428,6 @@
     const lifts = h('div', {}, h('p', { role: 'status' }, 'Loading lift progress…'));
     const programControls = h('div', {});
     const signal = photoRequest.signal;
-    const section = (id, title, ...content) => h('section', { class: 'panel-section', 'aria-labelledby': id },
-      h('h3', { id }, title), ...content);
     const tabs = [
       {
         key: 'training', label: 'Training',
