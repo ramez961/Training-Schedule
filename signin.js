@@ -2,11 +2,8 @@
   'use strict';
 
   const projectUrl = 'https://bpzyecaavzdfxxceqwwh.supabase.co';
-  const keyStorage = 'form:publishable-key';
   const byId = id => document.getElementById(id);
   const form = byId('sign-in');
-  const connect = byId('connect');
-  const setup = byId('setup');
   const retry = byId('retry');
   const signOut = byId('sign-out');
   const error = byId('error');
@@ -28,7 +25,7 @@
   let programRequest;
 
   const screens = {
-    setup: ['Member sign-in', 'Connect your FORM project to use sign-in in this browser tab.'],
+    service_error: ['Member sign-in', 'The sign-in service is unavailable.'],
     signed_out: ['Member sign-in', 'Use the email and password you set for FORM.'],
     checking: ['Member sign-in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
@@ -44,7 +41,6 @@
     byId('title').textContent = title;
     byId('description').textContent = description;
     form.hidden = state !== 'signed_out';
-    setup.hidden = state !== 'setup';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
     activation.hidden = assignProgram.hidden = state !== 'owner';
@@ -68,7 +64,7 @@
     byId('upcoming-program').textContent = '';
     byId('workout-log').replaceChildren();
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
-    signOut.hidden = !client || ['setup', 'signed_out', 'checking'].includes(state);
+    signOut.hidden = !client || ['service_error', 'signed_out', 'checking'].includes(state);
     error.textContent = message;
     error.hidden = !message;
     document.querySelector('.card').setAttribute('aria-busy', String(state === 'checking'));
@@ -78,7 +74,7 @@
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
-      if (failure || !Object.hasOwn(screens, data) || ['setup', 'checking'].includes(data)) {
+      if (failure || !Object.hasOwn(screens, data) || ['service_error', 'checking'].includes(data)) {
         show('unavailable', 'FORM could not verify access. Try again or sign out.');
         return;
       }
@@ -377,9 +373,10 @@
     }
   });
 
-  async function start(key) {
-    if (!window.supabase?.createClient) {
-      show('setup', 'Could not load the sign-in service. Check your connection and reload the page.');
+  async function start() {
+    const key = window.formSupabasePublishableKey;
+    if (!window.supabase?.createClient || !key) {
+      show('service_error', 'Could not load the sign-in service. Check your connection and reload the page.');
       return;
     }
     try {
@@ -400,28 +397,9 @@
       }
     } catch {
       client = undefined;
-      show('setup', 'Could not start sign-in. Check your connection and try again.');
+      show('service_error', 'Could not start sign-in. Check your connection and try again.');
     }
   }
-
-  connect.addEventListener('submit', event => {
-    event.preventDefault();
-    const input = byId('key');
-    const key = input.value.trim();
-    input.value = '';
-    if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
-      show('setup', 'Enter a Supabase publishable key beginning with sb_publishable_.');
-      input.focus();
-      return;
-    }
-    try {
-      sessionStorage.setItem(keyStorage, key);
-    } catch {
-      show('setup', 'Allow site storage in this browser to use sign-in.');
-      return;
-    }
-    void start(key);
-  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -436,10 +414,10 @@
       });
       password.value = '';
       if (result.error || !result.data.session) {
-        if (result.error?.status === 401 || result.error?.code === 'invalid_api_key') {
-          sessionStorage.removeItem(keyStorage);
+        if (result.error?.code === 'invalid_api_key' ||
+            (result.error?.status === 401 && result.error?.code !== 'invalid_credentials')) {
           client = undefined;
-          show('setup', 'Check that you copied the publishable key from the FORM project.');
+          show('service_error', 'Reload the page to try again.');
         } else {
           show('signed_out', result.error?.code === 'invalid_credentials'
             ? 'Email or password is incorrect.'
@@ -474,11 +452,5 @@
     }
   });
 
-  try {
-    const key = window.formLocalSupabaseKey || sessionStorage.getItem(keyStorage);
-    if (key) void start(key);
-    else show('setup');
-  } catch {
-    show('setup', 'Allow site storage in this browser to use sign-in.');
-  }
+  void start();
 })();
