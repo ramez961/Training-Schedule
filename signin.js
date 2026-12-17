@@ -12,6 +12,7 @@
   const checklist = byId('member-checklist');
   const accountView = byId('my-account');
   const accountSections = new Set(['#my-account', '#photos', '#records', '#profile', '#injury', '#security']);
+  let memberSignedIn = false;
   let memberReady = false;
   let accountRequest;
   const error = byId('error');
@@ -54,8 +55,9 @@
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
     programRequest?.abort();
-    showMemberChecklist(false);
     waitingForProgram = state === 'waiting_program' || state === 'scheduled_program';
+    memberSignedIn = waitingForProgram || state === 'active' || state === 'renewal_required';
+    showMemberChecklist(false);
     byId('waiting-training-days').hidden = !waitingForProgram;
     retry.hidden = !['renewal_required', 'unavailable', 'active', 'waiting_program', 'scheduled_program'].includes(state) || !client;
     signOut.hidden = !client || ['service_error', 'signed_out', 'checking'].includes(state);
@@ -92,25 +94,23 @@
   }
 
   function showMemberChecklist(visible) {
-    const authView = byId('main');
-    byId('brand-styles').disabled = visible;
-    byId('signin-styles').disabled = visible;
-    byId('checklist-styles').media = visible ? 'all' : 'not all';
-    authView.hidden = visible;
     memberReady = visible;
-    memberMenu.hidden = !visible;
-    if (!visible) memberMenu.open = false;
     if (!visible) checklist.replaceChildren();
     showMemberView();
   }
 
   function showMemberView() {
-    const accountVisible = memberReady && accountSections.has(location.hash);
+    const accountVisible = memberSignedIn && accountSections.has(location.hash);
+    const memberLayout = memberReady || accountVisible;
+    byId('main').hidden = memberLayout;
+    byId('brand-styles').disabled = memberLayout;
+    byId('checklist-styles').media = memberLayout ? 'all' : 'not all';
+    memberMenu.hidden = !memberSignedIn;
     checklist.hidden = !memberReady || accountVisible;
     accountView.hidden = !accountVisible;
     byId('account-styles').media = accountVisible ? 'all' : 'not all';
     byId('account-photo-styles').media = accountVisible ? 'all' : 'not all';
-    document.querySelector('.skip-link').hash = memberReady ? (accountVisible ? 'my-account' : 'member-checklist') : 'main';
+    document.querySelector('.skip-link').hash = accountVisible ? 'my-account' : memberReady ? 'member-checklist' : 'main';
 
     if (accountVisible && !accountRequest) {
       accountRequest = new AbortController();
@@ -120,7 +120,7 @@
       accountRequest.abort();
       accountRequest = undefined;
     }
-    if (memberReady) memberMenu.open = false;
+    memberMenu.open = false;
   }
 
   async function loadMemberProgram(access) {
@@ -190,6 +190,7 @@
   }
 
   window.addEventListener('hashchange', showMemberView);
+  byId('member-account-link').addEventListener('click', () => { memberMenu.open = false; });
   document.addEventListener('click', event => {
     if (memberMenu.open && !memberMenu.contains(event.target)) memberMenu.open = false;
   });
@@ -248,7 +249,7 @@
   });
 
   window.setInterval(async () => {
-    if (!waitingForProgram || pollingProgram || document.hidden || trainingDaysDialog.open) return;
+    if (!waitingForProgram || pollingProgram || document.hidden || trainingDaysDialog.open || !accountView.hidden) return;
     pollingProgram = true;
     try {
       const { data, error: failure } = await client.rpc('form_my_program_status');

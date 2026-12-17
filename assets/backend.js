@@ -159,6 +159,10 @@
             .or('ends_before.is.null,ends_before.gt.' + earliest)
             .order('starts_on', { ascending: false }).order('id')),
           pages(() => db.from('member_training_preferences').select('member_id,weekdays').order('member_id'))
+            .catch(error => {
+              console.warn('Member training-day preferences could not load.', error?.code);
+              return [];
+            })
         ]);
         const staff = new Set(roles.map(role => role.user_id));
         const members = profiles.filter(profile => !staff.has(profile.id))

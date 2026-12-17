@@ -503,11 +503,7 @@
       }
       $('owner-sign-out').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
-      const [members, workouts, waiting] = await Promise.all([
-        B.listMembers(), B.listCompletedWorkouts(since),
-        state.openMember === null ? B.listWaitingMembers() : Promise.resolve([])
-      ]);
-      state.waitingMembers = waiting;
+      const [members, workouts] = await Promise.all([B.listMembers(), B.listCompletedWorkouts(since)]);
       const memberIds = new Set(members.map(member => member.id));
       state.members = members;
       state.workouts = workouts.filter(workout => memberIds.has(workout.member_id));
@@ -519,9 +515,11 @@
       } else {
         $('owner-dashboard').hidden = false;
         renderAll();
+        void loadWaitingMembers();
       }
       return true;
-    } catch {
+    } catch (error) {
+      console.error('Owner dashboard could not load.', error?.code || error?.name);
       $('load-error').hidden = false;
       return false;
     } finally {
@@ -570,15 +568,26 @@
     }
   }
 
+  let loadingWaitingMembers = false;
+  async function loadWaitingMembers() {
+    if (loadingWaitingMembers || $('owner-dashboard').hidden) return;
+    loadingWaitingMembers = true;
+    try {
+      const waiting = await B.listWaitingMembers();
+      if ($('owner-dashboard').hidden) return;
+      state.waitingMembers = waiting;
+      $('waiting-program-error').hidden = true;
+      renderAttention();
+    } catch {
+      $('waiting-program-error').hidden = $('owner-dashboard').hidden;
+    } finally {
+      loadingWaitingMembers = false;
+    }
+  }
+
   if (state.openMember === null) {
-    window.setInterval(async () => {
-      if (document.hidden || state.loading || $('owner-dashboard').hidden) return;
-      try {
-        state.waitingMembers = await B.listWaitingMembers();
-        renderAttention();
-      } catch {
-        // Retain the last confirmed queue until the next refresh.
-      }
+    window.setInterval(() => {
+      if (!document.hidden && !state.loading) void loadWaitingMembers();
     }, 30000);
   }
   void start();

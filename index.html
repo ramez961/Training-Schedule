@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css">
-  <link id="signin-styles" rel="stylesheet" href="signin.css">
-  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css" media="not all">
+  <link rel="stylesheet" href="signin.css?v=member-dashboard-2">
+  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=member-dashboard-2" media="not all">
   <link id="account-styles" rel="stylesheet" href="assets/app.css" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
@@ -23,11 +23,11 @@
   <script defer src="assets/member-schedule-planner.js"></script>
   <script defer src="assets/workout-logging.js"></script>
   <script defer src="assets/supabase-config.js"></script>
-  <script defer src="assets/backend.js"></script>
+  <script defer src="assets/backend.js?v=member-dashboard-2"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/progress-photos.js"></script>
-  <script defer src="assets/account.js"></script>
-  <script defer src="signin.js"></script>
+  <script defer src="assets/account.js?v=member-dashboard-2"></script>
+  <script defer src="signin.js?v=member-dashboard-2"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -43,7 +43,7 @@
         </svg>
       </summary>
       <nav aria-label="Member links">
-        <a href="#my-account">My account</a>
+        <a id="member-account-link" href="#my-account">My account</a>
         <button id="member-training-days" type="button">Training days</button>
         <button id="member-sign-out" type="button">Sign out</button>
       </nav>
