@@ -501,7 +501,7 @@
         location.replace('./');
         return false;
       }
-      $('owner-sign-out').hidden = false;
+      $('owner-menu').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
       const [members, workouts] = await Promise.all([B.listMembers(), B.listCompletedWorkouts(since)]);
       const memberIds = new Set(members.map(member => member.id));

@@ -9,7 +9,8 @@
   <link rel="icon" href="assets/form-mark-96.webp" type="image/webp">
   <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="assets/brand.css?v=shared-header-1">
+  <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
   <link rel="stylesheet" href="assets/app.css">
   <link rel="stylesheet" href="assets/progress-photos.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
@@ -18,16 +19,23 @@
   <script src="assets/progress-photos.js" defer></script>
   <script src="assets/ui.js" defer></script>
   <script src="assets/coaching.js" defer></script>
-  <script src="assets/owner.js?v=member-dashboard-2" defer></script>
+  <script src="assets/owner.js?v=shared-header-1" defer></script>
 </head>
 <body data-owner-dashboard aria-busy="true">
   <a class="skip-link" href="#main">Skip to dashboard</a>
   <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
   <header class="club-header">
     <span class="club-logo"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></span>
-    <nav class="club-nav" aria-label="Owner links">
-      <button class="secondary small" id="owner-sign-out" type="button" hidden>Sign out</button>
-    </nav>
+    <details class="club-menu" id="owner-menu" hidden>
+      <summary aria-label="Owner menu">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </summary>
+      <nav aria-label="Owner links">
+        <button id="owner-sign-out" type="button">Sign out</button>
+      </nav>
+    </details>
   </header>
 
   <main class="app" id="main">

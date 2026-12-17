@@ -11,9 +11,3 @@
 .training-days-options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .training-days-options input[type=checkbox] { width: auto; min-height: auto; margin: 0; }
 .training-days-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.member-menu { position: relative; margin-left: auto; padding: 0; border: 0; }
-.member-menu summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 4px; list-style: none; }
-.member-menu summary::-webkit-details-marker { display: none; }
-.member-menu nav { position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + 8px); min-width: 168px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 18px #1420331f; }
-.member-menu nav :is(a, button) { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 8px 12px; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-align: start; text-decoration: none; }
-.member-menu summary:hover, .member-menu nav :is(a, button):hover { background: var(--surface); }

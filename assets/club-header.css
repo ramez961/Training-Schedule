@@ -1,0 +1,31 @@
+/* FORM wordmark, club strip and account menus shared by every page. */
+.club-strip {
+  display: flex; justify-content: space-between; gap: 20px;
+  padding: 7px max(24px, calc((100vw - 1060px) / 2));
+  background: #0b1322; color: #fff; font-size: 9px; font-weight: 600; letter-spacing: 1.4px; line-height: 1.6;
+}
+.club-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  max-width: 1124px; min-height: 85px; margin: auto; padding: 20px 32px; border-bottom: 1px solid var(--line);
+}
+.club-logo {
+  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+  font: 800 36px/1 Manrope, sans-serif; letter-spacing: -2.6px;
+}
+.club-logo img { width: 36px; height: 36px; object-fit: contain; filter: brightness(0); }
+.club-logo sup { align-self: flex-start; margin: 4px 0 0 -5px; font: 600 11px/1 "DM Sans", sans-serif; letter-spacing: 0; }
+
+.club-menu { position: relative; margin-left: auto; padding: 0; border: 0; }
+.club-menu summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; border: 1px solid var(--line); border-radius: 4px; list-style: none; }
+.club-menu summary::-webkit-details-marker { display: none; }
+.club-menu nav { position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + 8px); min-width: 168px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 18px #1420331f; }
+.club-menu nav :is(a, button) { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 8px 12px; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-align: start; text-decoration: none; }
+.club-menu summary:hover, .club-menu nav :is(a, button):hover { background: var(--surface); }
+
+@media (max-width: 600px) {
+  .club-strip { padding: 7px 20px; font-size: 8px; letter-spacing: 1px; }
+  .club-strip span { display: none; }
+  .club-header { min-height: 81px; padding: 18px 20px; }
+  .club-logo { font-size: 30px; }
+  .club-logo img { width: 29px; height: 29px; }
+}

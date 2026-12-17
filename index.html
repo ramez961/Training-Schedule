@@ -13,9 +13,10 @@
   <!-- Open the CDN and Supabase connections while the page is still parsing. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
-  <link id="brand-styles" rel="stylesheet" href="assets/brand.css">
-  <link rel="stylesheet" href="signin.css?v=member-dashboard-2">
-  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=member-dashboard-2" media="not all">
+  <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=shared-header-1">
+  <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
+  <link rel="stylesheet" href="signin.css?v=shared-header-1">
+  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=shared-header-1" media="not all">
   <link id="account-styles" rel="stylesheet" href="assets/app.css" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
@@ -36,7 +37,7 @@
     <span class="club-logo">
       <img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup>
     </span>
-    <details class="member-menu" id="member-menu" hidden>
+    <details class="club-menu" id="member-menu" hidden>
       <summary aria-label="Member menu">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
