@@ -15,15 +15,18 @@
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css">
   <link id="signin-styles" rel="stylesheet" href="signin.css">
+  <link rel="stylesheet" href="assets/progress-photos.css">
   <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
   <script defer src="assets/workout-logging.js"></script>
   <script defer src="assets/supabase-config.js"></script>
+  <script defer src="assets/backend.js"></script>
+  <script defer src="assets/progress-photos.js"></script>
   <script defer src="signin.js"></script>
 </head>
-<body>
+<body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
   <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
   <header class="club-header">
@@ -123,6 +126,7 @@
 </template>
   <footer class="club-footer">
     <p>Your pace. Your progress.</p>
+    <button id="member-photos" class="reset" type="button" hidden>Progress photos</button>
     <button id="member-sign-out" class="reset" type="button" hidden>Sign out</button>
     <small>© 2026 FORM Athletic Club · Member area.</small>
   </footer>

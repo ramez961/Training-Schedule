@@ -1,13 +1,179 @@
-// FORM data layer for owner.html, account.html and reset-password.html.
-//
-// PREVIEW MODE: every function below returns SAMPLE data kept in memory, so
-// the pages can be designed and tested without the live project. Nothing here
-// talks to Supabase yet. Each function says which table, RPC or auth call it
-// should use. Replace the bodies and set `mode` to 'live'; the pages only depend
-// on the function names and the shapes documented here.
-// See HANDOFF.md → "Connecting the new pages to Supabase".
+// FORM data layer for the live owner dashboard and member photos.
+// Account and password recovery still use the preview data below.
 (() => {
   'use strict';
+
+
+  const projectUrl = 'https://bpzyecaavzdfxxceqwwh.supabase.co';
+  const photoBucket = 'form-progress-photos';
+
+  async function read(query) {
+    const { data, error } = await query;
+    if (error) throw error;
+    return data;
+  }
+
+  async function pages(query) {
+    const size = 200;
+    const rows = [];
+    for (let from = 0; ; from += size) {
+      const result = await read(query().range(from, from + size - 1));
+      rows.push(...result);
+      if (result.length < size) return rows;
+    }
+  }
+
+  function photos(client, memberId) {
+    const bucket = client.storage.from(photoBucket);
+    async function withdraw(id) {
+      return read(client.rpc('form_withdraw_progress_photo', { photo: id }));
+    }
+    return {
+      list: () => pages(() => client.from('progress_photos')
+        .select('id,captured_on,view,object_path').eq('member_id', memberId)
+        .is('withdrawn_at', null).order('captured_on', { ascending: false })
+        .order('created_at', { ascending: false }).order('id')),
+      async download(path, signal) {
+        const { session } = await read(client.auth.getSession());
+        if (!session) throw new Error('Sign in to view progress photos.');
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const response = await fetch(projectUrl + '/storage/v1/object/authenticated/' + photoBucket + '/' + encodedPath, {
+          headers: { apikey: window.formSupabasePublishableKey, Authorization: 'Bearer ' + session.access_token },
+          cache: 'no-store', signal
+        });
+        if (!response.ok) throw new Error('Could not open this private photo.');
+        return response.blob();
+      },
+      async upload(file, view, date) {
+        const path = await read(client.rpc('form_register_progress_photo', {
+          member: memberId, capture_date: date, photo_view: view, extension: 'jpg'
+        }));
+        try {
+          await read(bucket.upload(path, file, { contentType: 'image/jpeg', cacheControl: '0' }));
+        } catch (error) {
+          // Registering a path is required before Storage allows an upload.
+          const id = path.split('/').at(-1).replace(/\.jpg$/, '');
+          try {
+            await withdraw(id);
+            await read(bucket.remove([path]));
+          } catch {
+            // A failed cleanup must not overwrite the original upload error.
+          }
+          throw error;
+        }
+      },
+      async remove(id) {
+        const path = await withdraw(id);
+        // Withdrawing stops all reads immediately. Report storage cleanup failures separately.
+        const { error } = await bucket.remove([path]);
+        return { removed: !error };
+      }
+    };
+  }
+
+  window.formPhotoBackend = photos;
+  if (document.body.hasAttribute('data-member-signin')) return;
+
+  function ownerBackend() {
+    let client;
+    function connection() {
+      if (!client) {
+        const key = window.formSupabasePublishableKey;
+        if (!window.supabase?.createClient || !key) throw new Error('Could not load the sign-in service.');
+        client = window.supabase.createClient(projectUrl, key, {
+          auth: { storage: sessionStorage, storageKey: 'form:auth', detectSessionInUrl: false }
+        });
+      }
+      return client;
+    }
+
+    const rpc = (name, args) => read(connection().rpc(name, args));
+    return {
+      async requireOwner() {
+        const data = await read(connection().auth.getSession());
+        if (!data?.session) return { ok: false };
+        return { ok: (await rpc('form_access_state')) === 'owner' };
+      },
+
+      async listMembers() {
+        const db = connection();
+        const now = new Date();
+        // Start and end dates are interpreted in each assignment's training time zone.
+        const daysByZone = new Map();
+        function todayInZone(zone) {
+          if (!daysByZone.has(zone)) {
+            const parts = new Intl.DateTimeFormat('en', {
+              timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'
+            }).formatToParts(now);
+            daysByZone.set(zone, ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-'));
+          }
+          return daysByZone.get(zone);
+        }
+        const utcDay = now.toISOString().slice(0, 10);
+        const earliest = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
+        const latest = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+        const [profiles, roles, memberships, assignments] = await Promise.all([
+          pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,created_at').order('id')),
+          pages(() => db.from('user_roles').select('id,user_id').in('role', ['owner', 'trainer']).order('id')),
+          pages(() => db.from('memberships')
+            .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
+          pages(() => db.from('program_assignments')
+            .select('id,member_id,starts_on,ends_before,training_time_zone,program:programs!program_assignments_program_id_fkey(title)')
+            .lte('starts_on', latest).or('ends_before.is.null,ends_before.gt.' + earliest)
+            .order('starts_on', { ascending: false }).order('id'))
+        ]);
+        const staff = new Set(roles.map(role => role.user_id));
+        const members = profiles.filter(profile => !staff.has(profile.id))
+          .map(profile => ({ ...profile, memberships: [], program: null }));
+        const byMember = new Map(members.map(member => [member.id, member]));
+        for (const period of memberships) byMember.get(period.member_id)?.memberships.push(period);
+        for (const assignment of assignments) {
+          const member = byMember.get(assignment.member_id);
+          if (!member || member.program || !assignment.program) continue;
+          const today = assignment.training_time_zone ? todayInZone(assignment.training_time_zone) : utcDay;
+          if (assignment.starts_on <= today && (!assignment.ends_before || today < assignment.ends_before)) {
+            member.program = { title: assignment.program.title, starts_on: assignment.starts_on };
+          }
+        }
+        return members;
+      },
+
+      listCompletedWorkouts(sinceIso) {
+        return pages(() => connection().from('workout_sessions').select('id,member_id,workout_number,completed_at')
+          .eq('state', 'completed').gte('completed_at', sinceIso).order('id'));
+      },
+
+      listTrainingProgress(memberId, sinceDay) {
+        return pages(() => connection().from('workout_sessions')
+          .select('id,scheduled_on,prescription_snapshot,sets:workout_sets(prescription_id,checked,load,load_unit)')
+          .eq('member_id', memberId).neq('state', 'voided').gte('scheduled_on', sinceDay)
+          .order('scheduled_on', { ascending: false }).order('id'));
+      },
+
+      recordMembership({ memberId, endAt, amount, currency, paidOn, method }) {
+        return rpc('form_record_membership', {
+          member: memberId, end_at: endAt, paid_amount: amount, paid_currency: currency,
+          payment_date: paidOn, method
+        });
+      },
+
+      extendMembership({ periodId, newEndAt, reason }) {
+        return rpc('form_extend_membership', { period: periodId, new_end_at: newEndAt, reason });
+      },
+
+      setMembershipStatus({ periodId, status, reason }) {
+        return rpc('form_set_membership_status', { period: periodId, new_status: status, reason });
+      },
+
+      photos: memberId => photos(connection(), memberId),
+      signOut: () => read(connection().auth.signOut({ scope: 'local' }))
+    };
+  }
+
+  if (document.body.hasAttribute('data-owner-dashboard')) {
+    window.FormBackend = { mode: 'live', owner: ownerBackend() };
+    return;
+  }
 
   const DAY = 86400000;
   const now = () => new Date();
@@ -99,84 +265,8 @@
     preferences: { weight_unit: 'kg' }
   };
 
-  function memberStart(member) {
-    const live = member.memberships.filter(p => p.status !== 'cancelled');
-    const latest = live.reduce((max, p) => Math.max(max, Date.parse(p.ends_at)), 0);
-    return new Date(Math.max(now().getTime(), latest));
-  }
-
   window.FormBackend = {
     mode: 'preview',
-
-    owner: {
-      // Live: client.rpc('form_access_state') must return 'owner' (owner role + MFA, aal2).
-      // Otherwise send the user to signin.html.
-      async requireOwner() {
-        await wait(120);
-        return { ok: true };
-      },
-
-      // Live: client.from('profiles').select(`id, first_name, last_name, contact_email, phone, created_at,
-      //   memberships(id, starts_at, ends_at, status, amount_paid, currency, paid_on, payment_method),
-      //   program_assignments(starts_on, ends_before, program:programs(title))`)
-      // then drop staff (user_roles owner/trainer) and map the current assignment to
-      // `program: { title, starts_on } | null`. RLS already lets the owner read these.
-      async listMembers() {
-        await wait();
-        return clone(members);
-      },
-
-      // Live: client.from('workout_sessions').select('member_id, workout_number, completed_at')
-      //   .eq('state', 'completed').gte('completed_at', sinceIso)
-      async listCompletedWorkouts(sinceIso) {
-        await wait(150);
-        return clone(workouts.filter(w => w.completed_at >= sinceIso));
-      },
-
-      // Live: client.rpc('form_record_membership', { member, end_at, paid_amount, paid_currency,
-      //   payment_date, method }). The server starts the period at max(now, latest end).
-      async recordMembership({ memberId, endAt, amount, currency, paidOn, method }) {
-        await wait();
-        const member = members.find(m => m.id === memberId);
-        if (!member) throw new Error('Member profile not found');
-        const start = memberStart(member);
-        if (!(Date.parse(endAt) > start.getTime())) throw new Error('A renewal must end after the latest membership ends.');
-        if (!(amount > 0)) throw new Error('Enter the amount received.');
-        const period = {
-          id: periodId(members.indexOf(member), member.memberships.length + 1),
-          starts_at: iso(start), ends_at: iso(endAt), status: 'active',
-          amount_paid: Number(amount), currency: currency.toUpperCase(), paid_on: paidOn, payment_method: method.trim()
-        };
-        member.memberships.push(period);
-        return period.id;
-      },
-
-      // Live: client.rpc('form_extend_membership', { period, new_end_at, reason })
-      async extendMembership({ periodId, newEndAt, reason }) {
-        await wait();
-        const member = members.find(m => m.memberships.some(p => p.id === periodId));
-        const period = member?.memberships.find(p => p.id === periodId);
-        if (!period || period.status === 'cancelled') throw new Error('Cancelled membership periods cannot be extended');
-        if (!(Date.parse(newEndAt) > Date.parse(period.ends_at))) throw new Error('Choose an expiration later than the current expiration');
-        const overlaps = member.memberships.some(p => p !== period && p.status !== 'cancelled'
-          && Date.parse(p.starts_at) < Date.parse(newEndAt) && Date.parse(p.ends_at) > Date.parse(period.starts_at));
-        if (overlaps) throw new Error('This extension overlaps another membership period');
-        period.ends_at = iso(newEndAt);
-        period.extension_reason = reason || '';
-        return period.ends_at;
-      },
-
-      // Live: client.rpc('form_set_membership_status', { period, new_status, reason })
-      async setMembershipStatus({ periodId, status, reason }) {
-        await wait();
-        if (!reason?.trim()) throw new Error('Choose a valid status and give a reason');
-        const period = members.flatMap(m => m.memberships).find(p => p.id === periodId);
-        if (!period || period.status === 'cancelled' || period.status === status) {
-          throw new Error('Status is unchanged or the period has been cancelled');
-        }
-        period.status = status;
-      }
-    },
 
     account: {
       // Live: client.auth.getUser() (email, factors), client.rpc('form_access_state') (role),

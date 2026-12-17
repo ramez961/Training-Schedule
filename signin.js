@@ -7,6 +7,7 @@
   const retry = byId('retry');
   const signOut = byId('sign-out');
   const memberSignOut = byId('member-sign-out');
+  const memberPhotos = byId('member-photos');
   const checklist = byId('member-checklist');
   const error = byId('error');
   const password = byId('password');
@@ -25,6 +26,7 @@
   byId('end-help').textContent = `Access ends at midnight after this date in ${timeZone}.`;
   let client;
   let programRequest;
+  let photoAccess;
 
   const screens = {
     service_error: ['Member sign-in', 'The sign-in service is unavailable.'],
@@ -78,6 +80,7 @@
       show(data);
       if (data === 'owner_mfa_required') await loadMfa();
       if (data === 'active') await loadMemberProgram();
+      if (data === 'owner') openRequestedProgramForm();
     } catch {
       show('unavailable', 'FORM could not verify access. Try again or sign out.');
     }
@@ -98,6 +101,8 @@
     authView.hidden = visible;
     checklist.hidden = !visible;
     memberSignOut.hidden = !visible;
+    memberPhotos.hidden = !visible;
+    if (!visible) photoAccess = undefined;
     document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
     if (!visible) checklist.replaceChildren();
   }
@@ -148,7 +153,10 @@
       const today = () => assignmentDay(new Date(), assignment.training_time_zone);
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
-      if (!signal.aborted) showMemberChecklist(true);
+      if (!signal.aborted) {
+        photoAccess = { backend: window.formPhotoBackend(client, memberId), signal, today };
+        showMemberChecklist(true);
+      }
     } catch {
       if (signal.aborted) return;
       checklist.replaceChildren();
@@ -156,6 +164,22 @@
       setError('Try again to load your training checklist.');
     }
   }
+
+  function openRequestedProgramForm() {
+    const member = sessionStorage.getItem('form:owner-program-member');
+    if (!member) return;
+    sessionStorage.removeItem('form:owner-program-member');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(member)) return;
+    byId('program-member-id').value = member;
+    assignProgram.open = true;
+    byId('program-choice').focus();
+  }
+
+  memberPhotos.addEventListener('click', () => {
+    if (photoAccess) {
+      window.FormProgressPhotos.openMemberDialog(checklist, photoAccess.backend, photoAccess.signal, photoAccess.today);
+    }
+  });
 
   function setError(message) {
     error.textContent = message;

@@ -11,105 +11,110 @@
   <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/brand.css">
   <link rel="stylesheet" href="assets/app.css">
-  <!-- Preview data layer. When connecting Supabase, load the Supabase client
-       before backend.js (see HANDOFF.md). All scripts are deferred so the page paints first. -->
+  <link rel="stylesheet" href="assets/progress-photos.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
+  <script src="assets/supabase-config.js" defer></script>
   <script src="assets/backend.js" defer></script>
+  <script src="assets/progress-photos.js" defer></script>
   <script src="assets/ui.js" defer></script>
   <script src="assets/owner.js" defer></script>
 </head>
-<body aria-busy="true">
+<body data-owner-dashboard aria-busy="true">
   <a class="skip-link" href="#main">Skip to dashboard</a>
   <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
   <header class="club-header">
     <a class="club-logo" href="https://ramez961.github.io/FORM-Athletic-Club/" aria-label="FORM Athletic Club home"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></a>
     <nav class="club-nav" aria-label="Owner links">
-      <a class="club-link" href="signin.html">Member view</a>
-      <a class="club-link" href="account.html?role=owner">Account</a>
+      <a class="club-link" href="signin.html">Membership tools</a>
+      <button class="secondary small" id="owner-sign-out" type="button" hidden>Sign out</button>
     </nav>
   </header>
 
   <main class="app" id="main">
-    <div id="main-top"></div>
-    <div class="app-head">
-      <div>
-        <p class="eyebrow">Owner</p>
-        <h1>Club dashboard</h1>
-        <p>Members, renewals and training activity at a glance.</p>
-      </div>
-      <div class="toolbar">
-        <span class="updated" id="updated" aria-live="polite"></span>
-        <div class="segmented" role="group" aria-label="Time range">
-          <button type="button" data-range="7" aria-pressed="false">7 days</button>
-          <button type="button" data-range="30" aria-pressed="true">30 days</button>
-          <button type="button" data-range="90" aria-pressed="false">90 days</button>
-        </div>
-        <button type="button" class="secondary small" id="refresh">Refresh</button>
-      </div>
-    </div>
-
+    <p id="owner-loading" role="status">Checking owner access…</p>
     <div class="load-error" id="load-error" role="alert" hidden>
       <p>The dashboard could not load. Check your connection and try again.</p>
       <button type="button" class="secondary small" id="retry">Try again</button>
     </div>
-
-    <h2 class="sr-only" id="stats-title">Key figures</h2>
-    <ul class="stats" id="stats" aria-labelledby="stats-title"></ul>
-
-    <div class="grid-2">
-      <section class="panel" aria-labelledby="workouts-chart-title">
-        <h2 id="workouts-chart-title">Workouts completed per day</h2>
-        <p>All members. Hover a column for the exact count.</p>
-        <div id="workouts-chart"></div>
-      </section>
-      <section class="panel" aria-labelledby="revenue-title">
-        <h2 id="revenue-title">Payments by month</h2>
-        <p>Recorded membership payments, last 6 months.</p>
-        <div id="revenue-chart"></div>
-        <p class="chart-note muted" id="revenue-chart-note"></p>
-      </section>
-    </div>
-
-    <section class="panel panel-wide" aria-labelledby="attention-title">
-      <h2 id="attention-title">Needs attention</h2>
-      <p>Memberships ending in the next 7 days or that ended in the last 14.</p>
-      <ul class="attention" id="attention"></ul>
-    </section>
-
-    <section id="members" aria-labelledby="members-title">
-      <div class="app-head" style="margin: 32px 0 0">
+    <div id="owner-dashboard" hidden>
+      <div class="app-head">
         <div>
-          <h2 id="members-title" style="margin: 0; font-size: 24px; letter-spacing: -.6px">Members</h2>
-          <p class="muted" style="margin: 2px 0 0; font-size: 12px">Select a name to see details, renew or change a membership. <span id="member-count"></span></p>
+          <p class="eyebrow">Owner</p>
+          <h1>Club dashboard</h1>
+          <p>Members, renewals and training activity at a glance.</p>
+        </div>
+        <div class="toolbar">
+          <span class="updated" id="updated" aria-live="polite"></span>
+          <div class="segmented" role="group" aria-label="Time range">
+            <button type="button" data-range="7" aria-pressed="false">7 days</button>
+            <button type="button" data-range="30" aria-pressed="true">30 days</button>
+            <button type="button" data-range="90" aria-pressed="false">90 days</button>
+          </div>
+          <button type="button" class="secondary small" id="refresh">Refresh</button>
         </div>
       </div>
-      <div class="members-tools">
-        <label class="sr-only" for="member-search">Search members</label>
-        <input class="search" id="member-search" type="search" placeholder="Search by name or email" autocomplete="off">
-        <label class="sr-only" for="member-sort">Sort members</label>
-        <select id="member-sort">
-          <option value="attention">Sort: needs attention</option>
-          <option value="name">Sort: name</option>
-          <option value="ends">Sort: access ends</option>
-          <option value="last">Sort: last workout</option>
-        </select>
+
+      <h2 class="sr-only" id="stats-title">Key figures</h2>
+      <ul class="stats" id="stats" aria-labelledby="stats-title"></ul>
+
+      <div class="grid-2">
+        <section class="panel" aria-labelledby="workouts-chart-title">
+          <h2 id="workouts-chart-title">Workouts completed per day</h2>
+          <p>All members. Hover a column for the exact count.</p>
+          <div id="workouts-chart"></div>
+        </section>
+        <section class="panel" aria-labelledby="revenue-title">
+          <h2 id="revenue-title">Payments by month</h2>
+          <p>Recorded membership payments, last 6 months.</p>
+          <div id="revenue-chart"></div>
+          <label class="chart-note" id="revenue-currency-field" hidden>Currency
+            <select id="revenue-currency"></select>
+          </label>
+        </section>
       </div>
-      <div class="filters" id="member-filters" role="group" aria-label="Filter by membership"></div>
-      <div class="table-wrap" style="margin-top: 12px">
-        <table class="members-table">
-          <thead>
-            <tr>
-              <th scope="col">Member</th>
-              <th scope="col">Membership</th>
-              <th scope="col">Access until</th>
-              <th scope="col">Last workout</th>
-              <th scope="col" class="num">Workouts, 30 days</th>
-              <th scope="col">Program</th>
-            </tr>
-          </thead>
-          <tbody id="member-rows"></tbody>
-        </table>
-      </div>
-    </section>
+
+      <section class="panel panel-wide" aria-labelledby="attention-title">
+        <h2 id="attention-title">Needs attention</h2>
+        <p>Memberships ending in the next 7 days or that ended in the last 14.</p>
+        <ul class="attention" id="attention"></ul>
+      </section>
+
+      <section id="members" aria-labelledby="members-title">
+        <div class="app-head" style="margin: 32px 0 0">
+          <div>
+            <h2 id="members-title" style="margin: 0; font-size: 24px; letter-spacing: -.6px">Members</h2>
+            <p class="muted" style="margin: 2px 0 0; font-size: 12px">Select a name to see details, renew or change a membership. <span id="member-count"></span></p>
+          </div>
+        </div>
+        <div class="members-tools">
+          <label class="sr-only" for="member-search">Search members</label>
+          <input class="search" id="member-search" type="search" placeholder="Search by name or email" autocomplete="off">
+          <label class="sr-only" for="member-sort">Sort members</label>
+          <select id="member-sort">
+            <option value="attention">Sort: needs attention</option>
+            <option value="name">Sort: name</option>
+            <option value="ends">Sort: access ends</option>
+            <option value="last">Sort: last workout</option>
+          </select>
+        </div>
+        <div class="filters" id="member-filters" role="group" aria-label="Filter by membership"></div>
+        <div class="table-wrap" style="margin-top: 12px">
+          <table class="members-table">
+            <thead>
+              <tr>
+                <th scope="col">Member</th>
+                <th scope="col">Membership</th>
+                <th scope="col">Access until</th>
+                <th scope="col">Last workout</th>
+                <th scope="col" class="num">Workouts, 30 days</th>
+                <th scope="col">Program</th>
+              </tr>
+            </thead>
+            <tbody id="member-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <dialog class="side-dialog" id="member-dialog" aria-labelledby="member-title">

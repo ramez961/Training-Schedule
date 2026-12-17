@@ -1,18 +1,17 @@
-// Owner dashboard (owner.html). Reads through window.FormBackend.owner and
-// works out every figure in the browser from two lists: members (with their
-// membership periods) and completed workouts. See assets/backend.js.
+// Live owner dashboard. Data access and membership changes go through FormBackend.owner.
 (() => {
   'use strict';
 
   const B = window.FormBackend.owner;
   const {
     DAY, h, formatDate, formatShortDate, formatMonth, formatNumber, formatMoney, relativeDays, localDay,
-    endOfAccess, lastAccessDay, membershipStatus, statusBadge, previewBanner, toast, confirmDialog, columnChart
+    endOfAccess, lastAccessDay, membershipStatus, statusBadge, toast, confirmDialog, columnChart
   } = window.FormUI;
   const $ = id => document.getElementById(id);
 
-  const state = { range: 30, members: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: null };
+  const state = { range: 30, members: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: null, currency: null, loading: false, saving: false };
   const charts = [];
+  let photoRequest;
 
   // ---- Figures ------------------------------------------------------------
   const isActive = (member, at) => ['active', 'expiring'].includes(membershipStatus(member.memberships, at).key);
@@ -24,13 +23,17 @@
     return status.key === 'ended' && status.coveredUntil >= from && status.coveredUntil < to;
   }
 
+  function dateOffset(date, offset) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+  }
+
   function revenueBetween(from, to) {
     const totals = {};
-    const fromDay = localDay(new Date(from));
-    const toDay = localDay(new Date(to));
+    const fromDay = localDay(from);
+    const toDay = localDay(to);
     for (const m of state.members) {
       for (const p of m.memberships) {
-        if (p.status === 'cancelled' || p.paid_on < fromDay || p.paid_on > toDay) continue;
+        if (p.status === 'cancelled' || p.paid_on < fromDay || p.paid_on >= toDay) continue;
         totals[p.currency] = (totals[p.currency] || 0) + Number(p.amount_paid);
       }
     }
@@ -58,17 +61,20 @@
   }
 
   function figures() {
-    const now = Date.now();
-    const span = state.range * DAY;
-    const from = now - span;
-    const prevFrom = from - span;
+    const today = new Date();
+    const now = today.getTime();
+    const tomorrow = dateOffset(today, 1);
+    const start = dateOffset(tomorrow, -state.range);
+    const previous = dateOffset(start, -state.range);
+    const from = start.getTime();
+    const prevFrom = previous.getTime();
     const count = fn => state.members.filter(fn).length;
     const workoutsIn = (a, b) => state.workouts.filter(w => { const t = Date.parse(w.completed_at); return t >= a && t < b; });
     const activeNow = count(m => isActive(m, now));
     const trainedWeek = new Set(workoutsIn(now - 7 * DAY, now + 1).map(w => w.member_id));
     const activeTrained = state.members.filter(m => isActive(m, now) && trainedWeek.has(m.id)).length;
-    const revenue = revenueBetween(from, now);
-    const revenuePrev = revenueBetween(prevFrom, from - DAY);
+    const revenue = revenueBetween(start, tomorrow);
+    const revenuePrev = revenueBetween(previous, start);
     const mainCurrency = Object.keys(revenue)[0] || Object.keys(revenuePrev)[0] || 'USD';
     return [
       { id: 'active', label: 'Active members', value: activeNow, prev: count(m => isActive(m, from)), upGood: true, filter: 'active' },
@@ -113,8 +119,8 @@
     const buckets = Math.ceil(state.range / bucket);
     const data = [];
     for (let i = buckets - 1; i >= 0; i--) {
-      const end = today.getTime() + DAY - i * bucket * DAY;
-      const start = end - bucket * DAY;
+      const end = dateOffset(today, 1 - i * bucket);
+      const start = dateOffset(today, Math.max(1 - (i + 1) * bucket, 1 - state.range));
       const value = state.workouts.filter(w => { const t = Date.parse(w.completed_at); return t >= start && t < end; }).length;
       const startLabel = formatShortDate(start);
       data.push({ value, label: startLabel, detail: bucket === 1 ? formatDate(start) : `Week of ${startLabel}` });
@@ -126,13 +132,17 @@
     const months = [];
     for (let i = 5; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
-      const totals = revenueBetween(start.getTime(), end.getTime());
+      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const totals = revenueBetween(start, end);
       months.push({ start, totals });
     }
-    const currency = Object.keys(months.reduce((all, m) => Object.assign(all, m.totals), {}))[0] || 'USD';
-    const others = months.some(m => Object.keys(m.totals).some(c => c !== currency));
-    $('revenue-chart-note').textContent = others ? `Shown in ${currency}. Payments in other currencies are listed in the table only.` : '';
+    const currencies = [...new Set(months.flatMap(month => Object.keys(month.totals)))].sort();
+    const currency = currencies.includes(state.currency) ? state.currency : currencies[0] || 'USD';
+    state.currency = currency;
+    $('revenue-currency-field').hidden = currencies.length < 2;
+    const currencySelect = $('revenue-currency');
+    currencySelect.replaceChildren(...currencies.map(code => h('option', { value: code }, code)));
+    currencySelect.value = currency;
     charts.push(columnChart($('revenue-chart'), {
       title: `Payments (${currency})`,
       format: v => formatMoney(v, currency),
@@ -257,6 +267,41 @@
     if (focus === 'renew') dialog.querySelector('#renew-end')?.focus();
   }
 
+  async function renderTrainingProgress(root, memberId, signal) {
+    try {
+      const sessions = await B.listTrainingProgress(memberId, localDay(dateOffset(new Date(), -190)));
+      if (signal.aborted) return;
+      const best = new Map();
+      for (const session of sessions) {
+        const exercises = new Map((session.prescription_snapshot?.exercises || [])
+          .map(exercise => [exercise.prescription_id, exercise]));
+        for (const set of session.sets || []) {
+          const exercise = exercises.get(set.prescription_id);
+          const load = Number(set.load);
+          if (!set.checked || !exercise?.name || load <= 0 || !['kg', 'lb'].includes(set.load_unit)) continue;
+          const kg = set.load_unit === 'lb' ? load * 0.45359237 : load;
+          const key = exercise.exercise_id || exercise.name;
+          if (kg > (best.get(key)?.kg ?? 0)) best.set(key, {
+            name: exercise.name, load, kg, unit: set.load_unit, date: session.scheduled_on
+          });
+        }
+      }
+      if (!best.size) {
+        root.textContent = 'No weights recorded in checked sets in the last 190 days.';
+        return;
+      }
+      const rows = [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
+      root.replaceChildren(h('table', { class: 'mini-table' },
+        h('thead', {}, h('tr', {}, ['Exercise', 'Heaviest weight', 'Date'].map(label => h('th', { scope: 'col' }, label)))),
+        h('tbody', {}, rows.map(row => h('tr', {},
+          h('td', {}, row.name), h('td', {}, formatNumber(row.load) + ' ' + row.unit),
+          h('td', {}, formatShortDate(row.date + 'T12:00:00')))))
+      ));
+    } catch {
+      if (!signal.aborted) root.textContent = 'Could not load weights. Close and reopen the member details to try again.';
+    }
+  }
+
   function renderMemberPanel() {
     const m = state.members.find(x => x.id === state.openMember);
     if (!m) return;
@@ -305,7 +350,7 @@
       h('button', { type: 'submit', class: 'primary' }, 'Record payment and renew'));
     renewForm.addEventListener('submit', event => {
       event.preventDefault();
-      void act(renewForm, () => B.recordMembership({
+      void act(() => B.recordMembership({
         memberId: m.id, endAt: endOfAccess(endInput.value).toISOString(), amount: Number(amount.value),
         currency: currency.value.trim().toUpperCase(), paidOn: paidOn.value, method: method.value
       }), `${fullName(m)} renewed until ${formatDate(endOfAccess(endInput.value).getTime() - 1)}.`);
@@ -313,6 +358,8 @@
 
     // Free extension: form_extend_membership on the latest live period
     const latest = status.latest;
+    const currentPeriod = status.current || live.find(period => Date.parse(period.starts_at) <= now &&
+      now < Date.parse(period.ends_at)) || latest;
     let extendBlock = null;
     if (latest && latest.status !== 'cancelled') {
       const extendEnd = h('input', { id: 'extend-end', type: 'date', required: true, min: localDay(new Date(Date.parse(latest.ends_at))) });
@@ -324,7 +371,7 @@
         h('button', { type: 'submit', class: 'secondary' }, 'Extend for free'));
       extendForm.addEventListener('submit', event => {
         event.preventDefault();
-        void act(extendForm, () => B.extendMembership({ periodId: latest.id, newEndAt: endOfAccess(extendEnd.value).toISOString(), reason: reason.value.trim() }),
+        void act(() => B.extendMembership({ periodId: latest.id, newEndAt: endOfAccess(extendEnd.value).toISOString(), reason: reason.value.trim() }),
           `Extended to ${formatDate(endOfAccess(extendEnd.value).getTime() - 1)}.`);
       });
       extendBlock = h('details', { class: 'panel-more' }, h('summary', {}, 'Extend for free'), extendForm);
@@ -332,19 +379,19 @@
 
     // Suspend / cancel / reactivate: form_set_membership_status
     let statusBlock = null;
-    if (latest && latest.status !== 'cancelled') {
-      const choices = [['suspended', 'Suspend'], ['cancelled', 'Cancel'], ['active', 'Reactivate']].filter(([v]) => v !== latest.status);
+    if (currentPeriod && currentPeriod.status !== 'cancelled') {
+      const choices = [['suspended', 'Suspend'], ['cancelled', 'Cancel'], ['active', 'Reactivate']].filter(([v]) => v !== currentPeriod.status);
       statusBlock = h('details', { class: 'panel-more' }, h('summary', {}, 'Suspend or cancel'),
-        h('p', { class: 'form-note' }, 'Changes the status of the latest period. Cancelling cannot be undone here.'),
+        h('p', { class: 'form-note' }, 'Changes the status of the current period, or the next period if there is no current one. Cancelling cannot be undone here.'),
         h('div', { class: 'actions' }, choices.map(([value, label]) => h('button', {
           type: 'button', class: value === 'cancelled' ? 'danger' : 'secondary',
           onclick: async () => {
             const reason = await confirmDialog({
               title: `${label} membership?`, danger: value === 'cancelled', confirmLabel: label,
-              body: `${label} the period ending ${formatDate(lastAccessDay(latest.ends_at))} for ${fullName(m)}. The reason is saved in the audit log.`,
+              body: `${label} the period ending ${formatDate(lastAccessDay(currentPeriod.ends_at))} for ${fullName(m)}. The reason is saved in the audit log.`,
               reasonLabel: 'Reason'
             });
-            if (reason) await act(null, () => B.setMembershipStatus({ periodId: latest.id, status: value, reason }), `Membership ${value === 'active' ? 'reactivated' : value}.`);
+            if (reason) await act(() => B.setMembershipStatus({ periodId: currentPeriod.id, status: value, reason }), `Membership ${value === 'active' ? 'reactivated' : value}.`);
           }
         }, label))));
     }
@@ -358,6 +405,12 @@
           h('td', {}, p.status === 'active' ? (Date.parse(p.ends_at) < now ? 'Ended' : Date.parse(p.starts_at) > now ? 'Upcoming' : 'Current') : p.status[0].toUpperCase() + p.status.slice(1))))
         : h('tr', {}, h('td', { colspan: 3, class: 'empty' }, 'No payments recorded yet.'))));
 
+    photoRequest?.abort();
+    photoRequest = new AbortController();
+    const gallery = h('div', { class: 'progress-photo-gallery' });
+    const lifts = h('div', {}, h('p', { role: 'status' }, 'Loading lift progress…'));
+    const programLink = h('a', { class: 'secondary small', href: 'signin.html#assign-member-program' }, 'Assign a program');
+    programLink.addEventListener('click', () => sessionStorage.setItem('form:owner-program-member', m.id));
     $('member-panel').replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h2', { id: 'member-title' }, fullName(m)),
@@ -373,39 +426,74 @@
         h('div', {}, h('dt', {}, 'Last workout'), h('dd', {}, memberWorkouts[0] ? `${formatDate(memberWorkouts[0].completed_at)}` : 'None in 6 months'))),
       h('section', { class: 'panel-section', 'aria-labelledby': 'renew-title' }, h('h3', { id: 'renew-title' }, 'Renew membership'), renewForm),
       extendBlock, statusBlock,
+      h('section', { class: 'panel-section', 'aria-labelledby': 'member-lifts-title' },
+        h('h3', { id: 'member-lifts-title' }, 'Lift progress'), lifts),
+      h('section', { class: 'panel-section', 'aria-labelledby': 'member-photos-title' },
+        h('h3', { id: 'member-photos-title' }, 'Progress photos'), gallery, programLink),
       h('section', { class: 'panel-section', 'aria-labelledby': 'history-title' }, h('h3', { id: 'history-title' }, 'Membership history'), history),
       h('p', { class: 'form-note' }, 'Member UID ', h('code', {}, m.id)));
+    window.FormProgressPhotos.mount(gallery, B.photos(m.id), { signal: photoRequest.signal });
+    void renderTrainingProgress(lifts, m.id, photoRequest.signal);
   }
 
   // Runs a change, reloads the data, and keeps the panel open on the same member.
-  async function act(form, change, success) {
-    const buttons = form ? [...form.querySelectorAll('button')] : [...$('member-panel').querySelectorAll('button')];
-    buttons.forEach(b => { b.disabled = true; });
+  async function act(change, success) {
+    if (state.saving || state.loading || !state.openMember) return;
+    state.saving = true;
+    const buttons = [...$('member-panel').querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
     try {
       await change();
-      await load({ quiet: true });
-      if (state.openMember) renderMemberPanel();
-      toast(success);
+      if (await load()) {
+        if (state.openMember) renderMemberPanel();
+        toast(success);
+      } else if ($('member-dialog').open) {
+        $('member-dialog').close();
+        toast('Change saved. Refresh to see the updated dashboard.');
+      }
     } catch (error) {
       toast(error?.message || 'That change could not be saved. Try again.', 'bad');
-      buttons.forEach(b => { b.disabled = false; });
+    } finally {
+      state.saving = false;
+      buttons.forEach(button => { button.disabled = false; });
     }
   }
 
-  // ---- Loading -----------------------------------------------------------
-  async function load({ quiet = false } = {}) {
-    if (!quiet) document.body.setAttribute('aria-busy', 'true');
+  async function load() {
+    if (state.loading) return false;
+    state.loading = true;
+    document.body.setAttribute('aria-busy', 'true');
+    $('load-error').hidden = true;
+    $('refresh').disabled = true;
+    $('retry').disabled = true;
     try {
+      const access = await B.requireOwner();
+      if (!access.ok) {
+        $('owner-dashboard').hidden = true;
+        $('member-dialog').close();
+        location.replace('signin.html');
+        return false;
+      }
+      $('owner-sign-out').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
       const [members, workouts] = await Promise.all([B.listMembers(), B.listCompletedWorkouts(since)]);
+      const memberIds = new Set(members.map(member => member.id));
       state.members = members;
-      state.workouts = workouts;
-      $('updated').textContent = `Updated ${new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}`;
-      $('load-error').hidden = true;
+      state.workouts = workouts.filter(workout => memberIds.has(workout.member_id));
+      const time = new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
+      $('updated').textContent = 'Updated ' + time;
+      $('owner-dashboard').hidden = false;
       renderAll();
+      if (state.openMember && !members.some(member => member.id === state.openMember)) $('member-dialog').close();
+      return true;
     } catch {
       $('load-error').hidden = false;
+      return false;
     } finally {
+      state.loading = false;
+      $('owner-loading').hidden = true;
+      $('refresh').disabled = false;
+      $('retry').disabled = false;
       document.body.removeAttribute('aria-busy');
     }
   }
@@ -418,23 +506,34 @@
   }
 
   async function start() {
-    const access = await B.requireOwner().catch(() => ({ ok: false }));
-    if (!access.ok) {
-      location.replace('signin.html');
-      return;
-    }
-    previewBanner($('main-top'));
     document.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
       state.range = Number(button.dataset.range);
       document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
       renderStats();
       renderCharts();
     }));
-    $('refresh').addEventListener('click', () => void load());
+    $('refresh').addEventListener('click', () => { if (!state.saving) void load(); });
+    $('revenue-currency').addEventListener('change', event => { state.currency = event.target.value; renderCharts(); });
     $('retry').addEventListener('click', () => void load());
     $('member-search').addEventListener('input', event => { state.query = event.target.value; renderMembers(); });
     $('member-sort').addEventListener('change', event => { state.sort = event.target.value; renderMembers(); });
-    $('member-dialog').addEventListener('close', () => { state.openMember = null; });
+    $('member-dialog').addEventListener('close', () => {
+      state.openMember = null;
+      photoRequest?.abort();
+      $('member-panel').replaceChildren();
+    });
+    $('owner-sign-out').addEventListener('click', async event => {
+      event.target.disabled = true;
+      try {
+        await B.signOut();
+        $('owner-dashboard').hidden = true;
+        $('member-dialog').close();
+        location.replace('signin.html');
+      } catch {
+        toast('Could not sign out. Try again.', 'bad');
+        event.target.disabled = false;
+      }
+    });
     $('member-dialog').addEventListener('click', event => { if (event.target === $('member-dialog')) $('member-dialog').close(); });
     await load();
   }
