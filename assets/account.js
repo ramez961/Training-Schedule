@@ -143,7 +143,7 @@
     try {
       account = await B.getAccount();
       if (!account || ['owner_mfa_required', 'signed_out'].includes(account.state)) {
-        location.replace('signin.html');
+        location.replace('./');
         return;
       }
       if (account.state === 'owner') {
@@ -173,7 +173,7 @@
     event.target.disabled = true;
     try {
       await B.signOut();
-      location.replace('signin.html');
+      location.replace('./');
     } catch {
       toast('Could not sign out. Try again.', 'bad');
       event.target.disabled = false;

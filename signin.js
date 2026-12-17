@@ -8,6 +8,8 @@
   const signOut = byId('sign-out');
   const memberSignOut = byId('member-sign-out');
   const memberPhotos = byId('member-photos');
+  const memberMenu = byId('member-menu');
+  const memberMenuButton = memberMenu.querySelector('summary');
   const checklist = byId('member-checklist');
   const error = byId('error');
   const password = byId('password');
@@ -83,9 +85,8 @@
     byId('checklist-styles').media = visible ? 'all' : 'not all';
     authView.hidden = visible;
     checklist.hidden = !visible;
-    memberSignOut.hidden = !visible;
-    memberPhotos.hidden = !visible;
-    byId('member-account').hidden = !visible;
+    memberMenu.hidden = !visible;
+    if (!visible) memberMenu.open = false;
     if (!visible) photoAccess = undefined;
     document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
     if (!visible) checklist.replaceChildren();
@@ -150,8 +151,20 @@
     }
   }
 
+  document.addEventListener('click', event => {
+    if (memberMenu.open && !memberMenu.contains(event.target)) memberMenu.open = false;
+  });
+  memberMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && memberMenu.open) {
+      event.preventDefault();
+      memberMenu.open = false;
+      memberMenuButton.focus();
+    }
+  });
   memberPhotos.addEventListener('click', () => {
     if (photoAccess) {
+      memberMenu.open = false;
+      memberMenuButton.focus();
       window.FormProgressPhotos.openMemberDialog(checklist, photoAccess.backend, photoAccess.signal, photoAccess.today);
     }
   });

@@ -482,7 +482,7 @@
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = true;
         photoRequest?.abort();
-        location.replace('signin.html');
+        location.replace('./');
         return false;
       }
       $('owner-sign-out').hidden = false;
@@ -539,7 +539,7 @@
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = true;
         photoRequest?.abort();
-        location.replace('signin.html');
+        location.replace('./');
       } catch {
         toast('Could not sign out. Try again.', 'bad');
         event.target.disabled = false;
