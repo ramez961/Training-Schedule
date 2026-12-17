@@ -85,6 +85,7 @@
   }
 
   window.formRecordBackend = records;
+  window.formMemberAccount = memberAccount;
   if (document.body.hasAttribute('data-member-signin')) return;
 
   let client;
@@ -222,8 +223,9 @@
     return;
   }
 
-  function memberAccount() {
-    const client = connection;
+  function memberAccount(supabaseClient) {
+    const client = () => supabaseClient;
+    const rpc = (name, args) => read(supabaseClient.rpc(name, args));
     return {
       async getAccount() {
         const { session } = await read(client().auth.getSession());
@@ -253,41 +255,8 @@
       }),
       records: () => records(client()),
       photos: memberId => photos(client(), memberId),
-      changePassword: password => read(client().auth.updateUser({ password })),
-      signOut
+      changePassword: password => read(client().auth.updateUser({ password }))
     };
   }
 
-  if (document.body.hasAttribute('data-member-account')) {
-    window.FormBackend = { mode: 'live', account: memberAccount() };
-    return;
-  }
-
-  // Password recovery has its own preview until the Auth redirect is configured.
-  const params = new URLSearchParams(location.search);
-  const wait = () => new Promise(resolve => setTimeout(resolve, 250));
-
-  window.FormBackend = {
-    mode: 'preview',
-    auth: {
-      // Live: client.auth.resetPasswordForEmail(email, { redirectTo: <site>/reset-password.html })
-      async requestPasswordReset(email) {
-        await wait();
-        if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid email address.');
-      },
-
-      // Live: open reset-password.html with a client that has detectSessionInUrl: true (the
-      //   recovery link signs the user in), then client.auth.updateUser({ password }).
-      async setNewPassword(password) {
-        await wait();
-        if (password.length < 8) throw new Error('Use at least 8 characters.');
-      },
-
-      // Live: true when the page was opened from a recovery link
-      //   (onAuthStateChange event 'PASSWORD_RECOVERY'). Preview: ?mode=update.
-      isRecoveryLink() {
-        return params.get('mode') === 'update';
-      }
-    }
-  };
 })();

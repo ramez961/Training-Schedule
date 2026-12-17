@@ -9,6 +9,12 @@
   <!-- GitHub Pages serves this for any missing path, so links must be absolute to the site root. -->
   <link rel="icon" href="/Training-Schedule/assets/form-mark-96.webp" type="image/webp">
   <link rel="stylesheet" href="/Training-Schedule/assets/brand.css">
+  <script>
+    const previousPage = location.pathname.match(/^/Training-Schedule/(account|signin|trainer|reset-password).html$/i);
+    if (previousPage) {
+      location.replace('/Training-Schedule/' + (previousPage[1].toLowerCase() === 'account' ? '#my-account' : ''));
+    }
+  </script>
 </head>
 <body>
   <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>

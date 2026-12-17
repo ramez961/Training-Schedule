@@ -10,6 +10,10 @@
   const memberMenu = byId('member-menu');
   const memberMenuButton = memberMenu.querySelector('summary');
   const checklist = byId('member-checklist');
+  const accountView = byId('my-account');
+  const accountSections = new Set(['#my-account', '#photos', '#records', '#profile', '#injury', '#security']);
+  let memberReady = false;
+  let accountRequest;
   const error = byId('error');
   const password = byId('password');
   const signInButton = form.querySelector('button');
@@ -93,11 +97,30 @@
     byId('signin-styles').disabled = visible;
     byId('checklist-styles').media = visible ? 'all' : 'not all';
     authView.hidden = visible;
-    checklist.hidden = !visible;
+    memberReady = visible;
     memberMenu.hidden = !visible;
     if (!visible) memberMenu.open = false;
-    document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
     if (!visible) checklist.replaceChildren();
+    showMemberView();
+  }
+
+  function showMemberView() {
+    const accountVisible = memberReady && accountSections.has(location.hash);
+    checklist.hidden = !memberReady || accountVisible;
+    accountView.hidden = !accountVisible;
+    byId('account-styles').media = accountVisible ? 'all' : 'not all';
+    byId('account-photo-styles').media = accountVisible ? 'all' : 'not all';
+    document.querySelector('.skip-link').hash = memberReady ? (accountVisible ? 'my-account' : 'member-checklist') : 'main';
+
+    if (accountVisible && !accountRequest) {
+      accountRequest = new AbortController();
+      window.mountFormMemberAccount(accountView, window.formMemberAccount(client), accountRequest.signal);
+      byId(location.hash.slice(1))?.scrollIntoView();
+    } else if (!accountVisible && accountRequest) {
+      accountRequest.abort();
+      accountRequest = undefined;
+    }
+    if (memberReady) memberMenu.open = false;
   }
 
   async function loadMemberProgram(access) {
@@ -166,6 +189,7 @@
     }
   }
 
+  window.addEventListener('hashchange', showMemberView);
   document.addEventListener('click', event => {
     if (memberMenu.open && !memberMenu.contains(event.target)) memberMenu.open = false;
   });
