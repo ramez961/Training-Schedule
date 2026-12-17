@@ -63,28 +63,6 @@
           <button class="primary" type="submit">Verify</button>
         </form>
       </div>
-      <form id="activate-membership" hidden>
-        <a class="primary button-link" href="owner.html">Open the owner dashboard</a>
-        <label for="member-id">Member UID</label>
-        <input id="member-id" type="text" required autocomplete="off" spellcheck="false"
-          pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-          aria-describedby="member-help">
-        <p id="member-help">Copy the member’s UID from Authentication → Users in Supabase.</p>
-        <label for="membership-end">Last day of access</label>
-        <input id="membership-end" type="date" required aria-describedby="end-help">
-        <p id="end-help"></p>
-        <label for="paid-amount">Amount received</label>
-        <input id="paid-amount" type="number" min="0.01" max="9999999999.99" step="0.01" required>
-        <label for="paid-currency">Currency code</label>
-        <input id="paid-currency" type="text" placeholder="USD" maxlength="3"
-          pattern="[A-Za-z]{3}" required>
-        <label for="payment-date">Payment date</label>
-        <input id="payment-date" type="date" required>
-        <label for="payment-method">Payment method</label>
-        <input id="payment-method" type="text" placeholder="Cash" maxlength="80" required>
-        <button class="primary" type="submit">Activate membership</button>
-        <p id="activation-result" role="status" hidden></p>
-      </form>
       <a class="primary button-link" id="trainer-link" href="trainer.html" hidden>Open trainer dashboard</a>
       <p id="error" role="alert" hidden></p>
       <div class="actions">

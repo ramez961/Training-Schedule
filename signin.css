@@ -1,7 +1,6 @@
 /* Sign-in page only. Shared brand styles live in assets/brand.css (load it first). */
 
-#owner-mfa, #activate-membership { margin-bottom: 14px; }
+#owner-mfa { margin-bottom: 14px; }
 #mfa-setup { padding: 12px 0; }
 #mfa-qr { display: block; margin-bottom: 12px; }
 #mfa-secret { display: block; overflow-wrap: anywhere; color: var(--ink); }
-#activation-result { margin: 8px 0 0; color: var(--green); }

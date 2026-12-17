@@ -18,11 +18,7 @@
   const mfaSetup = byId('mfa-setup');
   const device = byId('mfa-device');
   const code = byId('mfa-code');
-  const activation = byId('activate-membership');
-  const activationResult = byId('activation-result');
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let pendingFactor;
-  byId('end-help').textContent = `Access ends at midnight after this date in ${timeZone}.`;
   let client;
   let programRequest;
   let photoAccess;
@@ -33,7 +29,6 @@
     checking: ['Member sign-in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
     active: ['Your training checklist', 'Loading your workouts…'],
-    owner: ['Activate membership', 'Record an in-person payment and set the last day of access. An early renewal starts when the current period ends.'],
     owner_mfa_required: ['Two-step verification', 'Use an authenticator app to verify your owner login.'],
     trainer: ['Trainer signed in', 'View the members assigned to you.'],
     unavailable: ['Access check unavailable', 'Check again to see your membership status.']
@@ -47,14 +42,6 @@
     byId('trainer-link').hidden = state !== 'trainer';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
-    activation.hidden = state !== 'owner';
-    if (activation.hidden) {
-      activation.reset();
-      activationResult.textContent = '';
-      activationResult.hidden = true;
-    } else {
-      byId('payment-date').value = localDay(new Date());
-    }
     programRequest?.abort();
     showMemberChecklist(false);
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
@@ -68,6 +55,10 @@
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
+      if (!failure && data === 'owner') {
+        location.replace('owner.html');
+        return;
+      }
       if (failure || !Object.hasOwn(screens, data) || ['service_error', 'checking'].includes(data)) {
         show('unavailable', 'FORM could not verify access. Try again or sign out.');
         return;
@@ -255,71 +246,6 @@
       code.focus();
     } finally {
       code.value = '';
-      button.disabled = signOut.disabled = false;
-    }
-  });
-
-  function localDay(date) {
-    const year = String(date.getFullYear()).padStart(4, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  function endOfAccessDate(value) {
-    const [year, month, day] = value.split('-').map(Number);
-    const date = new Date(0);
-    date.setFullYear(year, month - 1, day);
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() + 1);
-    return date;
-  }
-
-  activation.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = activation.querySelector('button');
-    if (activation.hidden || button.disabled) return;
-    setError('');
-    activationResult.hidden = true;
-    const endAt = endOfAccessDate(byId('membership-end').value);
-    if (!Number.isFinite(endAt.getTime()) || endAt.getTime() <= Date.now()) {
-      setError('Choose a last day of access that has not ended.');
-      return;
-    }
-    const method = byId('payment-method').value.trim();
-    if (!method) {
-      setError('Enter a payment method.');
-      return;
-    }
-    const endTimestamp = endAt.toISOString().replace(/^\+0*/, '');
-    button.disabled = signOut.disabled = true;
-    try {
-      const { data, error: failure } = await client.rpc('form_record_membership', {
-        member: byId('member-id').value.trim(),
-        end_at: endTimestamp,
-        paid_amount: Number(byId('paid-amount').value),
-        paid_currency: byId('paid-currency').value.trim().toUpperCase(),
-        payment_date: byId('payment-date').value,
-        method
-      });
-      if (failure?.code === '42501') {
-        await checkAccess();
-        setError('Owner access is required to activate a membership.');
-      } else if (failure?.code === '23P01' || failure?.code === '23514') {
-        setError('Check the expiry and payment details. A renewal must end after the latest membership ends.');
-      } else if (failure?.message === 'Member profile not found') {
-        setError('No member matches that UID. Check Authentication → Users.');
-      } else if (failure || !data) {
-        setError('Could not confirm the payment was recorded. Check Memberships before retrying.');
-      } else {
-        activation.reset();
-        byId('payment-date').value = localDay(new Date());
-        activationResult.textContent = 'Payment and membership recorded. The member can check their access again.';
-        activationResult.hidden = false;
-      }
-    } catch {
-      setError('Could not confirm the payment was recorded. Check Memberships before retrying.');
-    } finally {
       button.disabled = signOut.disabled = false;
     }
   });
