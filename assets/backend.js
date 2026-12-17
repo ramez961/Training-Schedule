@@ -131,6 +131,8 @@
       ...training,
       requireOwner: async () => ({ ok: (await sessionRole()) === 'owner' }),
 
+      listWaitingMembers: () => pages(() => connection().rpc('form_members_waiting_for_program').order('id')),
+
       async listMembers() {
         const db = connection();
         const now = new Date();
@@ -147,27 +149,32 @@
         }
         const utcDay = now.toISOString().slice(0, 10);
         const earliest = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
-        const latest = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
-        const [profiles, roles, memberships, assignments] = await Promise.all([
+        const [profiles, roles, memberships, assignments, preferences] = await Promise.all([
           pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at').order('id')),
           pages(() => db.from('user_roles').select('id,user_id').eq('role', 'owner').order('id')),
           pages(() => db.from('memberships')
             .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
           pages(() => db.from('program_assignments')
             .select('id,member_id,starts_on,ends_before,training_time_zone,days:training_days(iso_weekday),program:programs!program_assignments_program_id_fkey(title)')
-            .lte('starts_on', latest).or('ends_before.is.null,ends_before.gt.' + earliest)
-            .order('starts_on', { ascending: false }).order('id'))
+            .or('ends_before.is.null,ends_before.gt.' + earliest)
+            .order('starts_on', { ascending: false }).order('id')),
+          pages(() => db.from('member_training_preferences').select('member_id,weekdays').order('member_id'))
         ]);
         const staff = new Set(roles.map(role => role.user_id));
         const members = profiles.filter(profile => !staff.has(profile.id))
           .map(profile => ({ ...profile, memberships: [], program: null }));
         const byMember = new Map(members.map(member => [member.id, member]));
+        for (const preference of preferences) {
+          const member = byMember.get(preference.member_id);
+          if (member) member.preferredWeekdays = preference.weekdays;
+        }
         for (const period of memberships) byMember.get(period.member_id)?.memberships.push(period);
         for (const assignment of assignments) {
           const member = byMember.get(assignment.member_id);
-          if (!member || member.program || !assignment.program) continue;
+          if (!member || !assignment.program) continue;
           const today = assignment.training_time_zone ? todayInZone(assignment.training_time_zone) : utcDay;
-          if (assignment.starts_on <= today && (!assignment.ends_before || today < assignment.ends_before)) {
+          if (assignment.ends_before && today >= assignment.ends_before) continue;
+          if (!member.program && assignment.starts_on <= today) {
             member.program = {
               title: assignment.program.title, starts_on: assignment.starts_on, today,
               weekdays: (assignment.days || []).map(day => day.iso_weekday)

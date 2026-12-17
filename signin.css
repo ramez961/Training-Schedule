@@ -4,3 +4,10 @@
 #mfa-setup { padding: 12px 0; }
 #mfa-qr { display: block; margin-bottom: 12px; }
 #mfa-secret { display: block; overflow-wrap: anywhere; color: var(--ink); }
+.training-days-dialog { width: min(420px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.training-days-dialog::backdrop { background: #14203366; }
+.training-days-options { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; border: 0; }
+.training-days-options legend { margin-bottom: 12px; }
+.training-days-options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.training-days-options input[type=checkbox] { width: auto; min-height: auto; margin: 0; }
+.training-days-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }

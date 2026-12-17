@@ -24,6 +24,13 @@
   let client;
   let programRequest;
   let photoAccess;
+  let trainingDayDefaults = [];
+  let waitingForProgram = false;
+  let waitingProgramStart = null;
+  let pollingProgram = false;
+  const trainingDaysDialog = byId('training-days-dialog');
+  const trainingDaysForm = byId('training-days-form');
+  const trainingDaysStatus = byId('training-days-status');
 
   const screens = {
     service_error: ['Member sign-in', 'The sign-in service is unavailable.'],
@@ -31,6 +38,8 @@
     checking: ['Member sign-in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
     active: ['Your training checklist', 'Loading your workouts…'],
+    waiting_program: ['Waiting for your program', 'The club owner will assign your program. You can choose your training days while you wait.'],
+    scheduled_program: ['Program assigned', 'Your program is ready for its start date.'],
     owner_mfa_required: ['Two-step verification', 'Use an authenticator app to verify your owner login.'],
     unavailable: ['Access check unavailable', 'Check again to see your membership status.']
   };
@@ -44,7 +53,9 @@
     if (ownerMfa.hidden) clearMfa();
     programRequest?.abort();
     showMemberChecklist(false);
-    retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
+    waitingForProgram = state === 'waiting_program' || state === 'scheduled_program';
+    byId('waiting-training-days').hidden = !waitingForProgram;
+    retry.hidden = !['renewal_required', 'unavailable', 'active', 'waiting_program', 'scheduled_program'].includes(state) || !client;
     signOut.hidden = !client || ['service_error', 'signed_out', 'checking'].includes(state);
     error.textContent = message;
     error.hidden = !message;
@@ -65,7 +76,7 @@
       }
       show(data);
       if (data === 'owner_mfa_required') await loadMfa();
-      if (data === 'active') await loadMemberProgram();
+      if (data === 'active' || data === 'renewal_required') await loadMemberProgram(data);
     } catch {
       show('unavailable', 'FORM could not verify access. Try again or sign out.');
     }
@@ -92,7 +103,7 @@
     if (!visible) checklist.replaceChildren();
   }
 
-  async function loadMemberProgram() {
+  async function loadMemberProgram(access) {
     const request = new AbortController();
     const { signal } = request;
     programRequest = request;
@@ -101,6 +112,22 @@
       if (signal.aborted) return;
       const memberId = sessionData?.session?.user?.id;
       if (sessionError || !memberId) throw new Error('Session unavailable');
+
+      const { data: programStatus, error: programError } = await client.rpc('form_my_program_status').abortSignal(signal);
+      if (signal.aborted) return;
+      if (programError) throw programError;
+      const next = programStatus[0];
+      if (!next || !next.is_current) {
+        trainingDayDefaults = [];
+        waitingProgramStart = next?.starts_on ?? null;
+        show(next ? 'scheduled_program' : 'waiting_program');
+        if (next) {
+          const starts = new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(next.starts_on + 'T12:00:00'));
+          byId('description').textContent = 'Your program starts ' + starts + '.';
+        }
+        return;
+      }
+      if (access !== 'active') return;
 
       const now = new Date();
       const dayMs = 86400000;
@@ -124,19 +151,11 @@
           return row.starts_on <= today && (row.ends_before === null || today < row.ends_before);
         });
       };
-      let assignment = await findCurrent();
-      if (signal.aborted) return;
-      const standardNeedsDays = assignment?.program?.title === 'FORM Original Five-Day Program'
-        && (!assignment.days.length || (assignment.is_standard_fallback
-          && assignment.days.map(day => day.iso_weekday).sort().join(',') !== '1,2,4,5,6'));
-      if (!assignment || standardNeedsDays) {
-        const { error: failure } = await client.rpc('form_ensure_standard_assignment').abortSignal(signal);
-        if (failure) throw failure;
-        assignment = await findCurrent();
-      }
+      const assignment = await findCurrent();
       if (signal.aborted) return;
       if (!assignment?.program?.workouts.length) throw new Error('Program unavailable');
       const today = () => assignmentDay(new Date(), assignment.training_time_zone);
+      trainingDayDefaults = assignment.days.map(day => day.iso_weekday);
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
       if (!signal.aborted) {
@@ -168,6 +187,68 @@
       window.FormProgressPhotos.openMemberDialog(checklist, photoAccess.backend, photoAccess.signal, photoAccess.today);
     }
   });
+
+  async function openTrainingDays() {
+    memberMenu.open = false;
+    trainingDaysStatus.textContent = 'Loading training days…';
+    const inputs = [...trainingDaysForm.querySelectorAll('input')];
+    const save = trainingDaysForm.querySelector('button[type=submit]');
+    inputs.forEach(input => { input.checked = false; input.disabled = true; });
+    save.disabled = true;
+    trainingDaysDialog.showModal();
+    try {
+      const { data: session, error: sessionError } = await client.auth.getSession();
+      if (sessionError || !session?.session) throw new Error('Sign in again to choose training days.');
+      const { data, error: failure } = await client.from('member_training_preferences')
+        .select('weekdays').eq('member_id', session.session.user.id).maybeSingle();
+      if (failure) throw failure;
+      if (!trainingDaysDialog.open) return;
+      const days = checklist.hidden ? data?.weekdays || [] : trainingDayDefaults;
+      inputs.forEach(input => { input.checked = days.includes(Number(input.value)); input.disabled = false; });
+      trainingDaysStatus.textContent = '';
+      save.disabled = false;
+    } catch (error) {
+      trainingDaysStatus.textContent = error.message || 'Could not load training days.';
+    }
+  }
+
+  byId('waiting-training-days').addEventListener('click', openTrainingDays);
+  byId('member-training-days').addEventListener('click', openTrainingDays);
+  byId('cancel-training-days').addEventListener('click', () => trainingDaysDialog.close());
+  trainingDaysForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const weekdays = new FormData(trainingDaysForm).getAll('weekday').map(Number);
+    if (!weekdays.length) {
+      trainingDaysStatus.textContent = 'Choose at least one training day.';
+      return;
+    }
+    const save = trainingDaysForm.querySelector('button[type=submit]');
+    save.disabled = true;
+    try {
+      const { error: failure } = await client.rpc('form_save_my_training_days', { weekdays });
+      if (failure) throw failure;
+      trainingDaysDialog.close();
+      await checkAccess();
+    } catch (error) {
+      trainingDaysStatus.textContent = error.message || 'Could not save training days.';
+      save.disabled = false;
+    }
+  });
+
+  window.setInterval(async () => {
+    if (!waitingForProgram || pollingProgram || document.hidden || trainingDaysDialog.open) return;
+    pollingProgram = true;
+    try {
+      const { data, error: failure } = await client.rpc('form_my_program_status');
+      const next = data?.[0];
+      if (!failure && waitingForProgram && !trainingDaysDialog.open &&
+          (next?.is_current || (next?.starts_on ?? null) !== waitingProgramStart)) await checkAccess();
+    } catch {
+      // The waiting page is retained through a failed background check.
+    } finally {
+      pollingProgram = false;
+    }
+  }, 30000);
 
   function setError(message) {
     error.textContent = message;

@@ -42,6 +42,7 @@
       <nav aria-label="Member links">
         <a href="account.html">My account</a>
         <button id="member-photos" type="button">Progress photos</button>
+        <button id="member-training-days" type="button">Training days</button>
         <button id="member-sign-out" type="button">Sign out</button>
       </nav>
     </details>
@@ -76,6 +77,7 @@
         </form>
       </div>
       <p id="error" role="alert" hidden></p>
+      <button id="waiting-training-days" class="secondary" type="button" hidden>Choose training days</button>
       <div class="actions">
         <button id="retry" type="button" class="primary" hidden>Check again</button>
         <button id="sign-out" type="button" class="secondary" hidden>Sign out</button>
@@ -112,6 +114,26 @@
   </form>
 </dialog>
 </template>
+  <dialog id="training-days-dialog" class="training-days-dialog" aria-labelledby="training-days-title">
+    <h2 id="training-days-title">Training days</h2>
+    <form id="training-days-form">
+      <fieldset class="training-days-options">
+        <legend>Choose the days you can train</legend>
+        <label><input type="checkbox" name="weekday" value="1"> Mon</label>
+        <label><input type="checkbox" name="weekday" value="2"> Tue</label>
+        <label><input type="checkbox" name="weekday" value="3"> Wed</label>
+        <label><input type="checkbox" name="weekday" value="4"> Thu</label>
+        <label><input type="checkbox" name="weekday" value="5"> Fri</label>
+        <label><input type="checkbox" name="weekday" value="6"> Sat</label>
+        <label><input type="checkbox" name="weekday" value="7"> Sun</label>
+      </fieldset>
+      <p id="training-days-status" role="status"></p>
+      <div class="actions">
+        <button id="cancel-training-days" class="reset" type="button">Cancel</button>
+        <button class="primary" type="submit">Save training days</button>
+      </div>
+    </form>
+  </dialog>
   <footer class="club-footer">
     <p>Your pace. Your progress.</p>
     <small>© 2026 FORM Athletic Club · Member area.</small>

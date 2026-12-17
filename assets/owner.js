@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
 
   const memberRoute = new URLSearchParams(location.search);
-  const state = { range: 30, members: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: memberRoute.get('member'), currency: null, loading: false, saving: false };
+  const state = { range: 30, members: [], waitingMembers: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: memberRoute.get('member'), currency: null, loading: false, saving: false };
   const charts = [];
   let photoRequest;
 
@@ -152,6 +152,16 @@
         detail: `${m.start.toLocaleDateString('en', { month: 'long', year: 'numeric' })}${i === 5 ? ' (so far)' : ''}`
       }))
     }));
+  }
+
+  function renderWaitingMembers() {
+    const members = new Map(state.members.map(member => [member.id, member]));
+    const waiting = state.waitingMembers.map(row => ({ ...row, member: members.get(row.id) }));
+    $('waiting-program-count').textContent = '(' + waiting.length + ')';
+    $('waiting-program-members').replaceChildren(...(waiting.length ? waiting.map(member =>
+      h('li', {}, h('a', { class: 'name-link', href: memberUrl(member.id) }, (member.member && fullName(member.member) !== 'Unnamed member' && fullName(member.member)) || member.login_email || member.id),
+        h('a', { class: 'secondary small', href: memberUrl(member.id, '#member-program') }, 'Assign program')))
+      : [h('li', {}, 'No members waiting for a program.')]));
   }
 
   function renderAttention() {
@@ -400,7 +410,7 @@
     const personalRecords = h('div', {}, h('p', { role: 'status' }, 'Loading personal records…'));
     const lifts = h('div', {}, h('p', { role: 'status' }, 'Loading lift progress…'));
     const programControls = h('div', {});
-    const programDetails = h('details', { class: 'panel-more' }, h('summary', {}, 'Assign a program'), programControls);
+    const programDetails = h('details', { class: 'panel-more', id: 'member-program', open: location.hash === '#member-program' }, h('summary', {}, 'Assign a program'), programControls);
     $('member-panel').replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h1', { id: 'member-title' }, fullName(m)),
@@ -436,10 +446,11 @@
         details.removeEventListener('toggle', open);
         action();
       };
-      details.addEventListener('toggle', open);
+      if (details.open) open();
+      else details.addEventListener('toggle', open);
     }
     onFirstOpen(programDetails, () => void window.FormCoaching.programForm(programControls, B, {
-      memberId: m.id, currentDays: m.program?.weekdays, today: m.program?.today || localDay(),
+      memberId: m.id, currentDays: m.preferredWeekdays ?? m.program?.weekdays, today: m.program?.today || localDay(),
       signal, onSaved: async message => {
         await load();
         if (!signal.aborted || state.openMember === m.id) toast(message);
@@ -487,7 +498,11 @@
       }
       $('owner-sign-out').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
-      const [members, workouts] = await Promise.all([B.listMembers(), B.listCompletedWorkouts(since)]);
+      const [members, workouts, waiting] = await Promise.all([
+        B.listMembers(), B.listCompletedWorkouts(since),
+        state.openMember === null ? B.listWaitingMembers() : Promise.resolve([])
+      ]);
+      state.waitingMembers = waiting;
       const memberIds = new Set(members.map(member => member.id));
       state.members = members;
       state.workouts = workouts.filter(workout => memberIds.has(workout.member_id));
@@ -517,6 +532,7 @@
     renderStats();
     renderCharts();
     renderAttention();
+    renderWaitingMembers();
     renderMembers();
   }
 
@@ -550,5 +566,16 @@
     }
   }
 
+  if (state.openMember === null) {
+    window.setInterval(async () => {
+      if (document.hidden || state.loading || $('owner-dashboard').hidden) return;
+      try {
+        state.waitingMembers = await B.listWaitingMembers();
+        renderWaitingMembers();
+      } catch {
+        // Retain the last confirmed queue until the next refresh.
+      }
+    }, 30000);
+  }
   void start();
 })();
