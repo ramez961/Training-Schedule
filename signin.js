@@ -6,6 +6,8 @@
   const form = byId('sign-in');
   const retry = byId('retry');
   const signOut = byId('sign-out');
+  const memberSignOut = byId('member-sign-out');
+  const checklist = byId('member-checklist');
   const error = byId('error');
   const password = byId('password');
   const signInButton = form.querySelector('button');
@@ -29,7 +31,7 @@
     signed_out: ['Member sign-in', 'Use the email and password you set for FORM.'],
     checking: ['Member sign-in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
-    active: ['Membership active', 'View the program your coach assigned.'],
+    active: ['Your training checklist', 'Loading your workouts…'],
     owner: ['Activate membership', 'Record an in-person payment and set the last day of access. An early renewal starts when the current period ends.'],
     owner_mfa_required: ['Two-step verification', 'Use an authenticator app to verify your owner login.'],
     trainer: ['Trainer signed in', 'The trainer area is coming soon.'],
@@ -57,12 +59,7 @@
       byId('payment-date').value = localDay(new Date());
     }
     programRequest?.abort();
-    byId('member-dashboard').hidden = state !== 'active';
-    byId('program-notes').textContent = '';
-    byId('member-program-notes').hidden = true;
-    byId('upcoming-program').hidden = true;
-    byId('upcoming-program').textContent = '';
-    byId('workout-log').replaceChildren();
+    showMemberChecklist(false);
     retry.hidden = !['renewal_required', 'unavailable', 'active'].includes(state) || !client;
     signOut.hidden = !client || ['service_error', 'signed_out', 'checking'].includes(state);
     error.textContent = message;
@@ -93,14 +90,25 @@
     return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
   }
 
+  function showMemberChecklist(visible) {
+    const authView = byId('main');
+    byId('brand-styles').disabled = visible;
+    byId('signin-styles').disabled = visible;
+    byId('checklist-styles').media = visible ? 'all' : 'not all';
+    authView.hidden = visible;
+    checklist.hidden = !visible;
+    memberSignOut.hidden = !visible;
+    document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
+    if (!visible) checklist.replaceChildren();
+  }
+
   async function loadMemberProgram() {
     const request = new AbortController();
+    const { signal } = request;
     programRequest = request;
-    const title = byId('program-title');
-    title.textContent = 'Loading your program…';
     try {
       const { data: sessionData, error: sessionError } = await client.auth.getSession();
-      if (request.signal.aborted) return;
+      if (signal.aborted) return;
       const memberId = sessionData?.session?.user?.id;
       if (sessionError || !memberId) throw new Error('Session unavailable');
 
@@ -108,50 +116,44 @@
       const dayMs = 86400000;
       const earliest = assignmentDay(new Date(now.getTime() - dayMs), 'UTC');
       const latest = assignmentDay(new Date(now.getTime() + dayMs), 'UTC');
-      const { data, error: failure } = await client.from('program_assignments')
-        .select(`id, starts_on, ends_before, training_time_zone, days:training_days(iso_weekday),
-          program:programs(title, notes, workouts:program_exercises(
-            workout_number, position, workout_title, warmup, sets, reps_min, reps_max,
-            rest_seconds, notes, exercise:exercises!program_exercises_exercise_id_fkey(name, demo_reference)
-          ))`)
-        .eq('member_id', memberId)
-        .lte('starts_on', latest)
-        .or(`ends_before.is.null,ends_before.gt.${earliest}`)
-        .order('starts_on', { ascending: false })
-        .abortSignal(request.signal);
-      if (request.signal.aborted) return;
-      if (failure) throw failure;
-      const assignment = data.find(row => {
-        const today = assignmentDay(now, row.training_time_zone);
-        return row.starts_on <= today && (row.ends_before === null || today < row.ends_before);
-      });
-
-      const upcoming = data.filter(row => row.program &&
-        row.starts_on > assignmentDay(now, row.training_time_zone)).at(-1);
-      if (upcoming) {
-        const notice = byId('upcoming-program');
-        notice.textContent = upcoming.program.title + ' starts ' + upcoming.starts_on + '.';
-        notice.hidden = false;
-      }
-      if (!assignment) {
-        title.textContent = 'No program assigned';
-
-      } else if (assignment.program) {
-        title.textContent = assignment.program.title;
-        const notes = byId('program-notes');
-        notes.textContent = assignment.program.notes || '';
-        byId('member-program-notes').hidden = !notes.textContent;
-        await window.mountFormWorkout({
-          root: byId('workout-log'), client, assignment, memberId,
-          today: assignmentDay(now, assignment.training_time_zone), signal: request.signal
+      const findCurrent = async () => {
+        const { data, error: failure } = await client.from('program_assignments')
+          .select(`id, program_id, starts_on, ends_before, training_time_zone, days:training_days(iso_weekday),
+            program:programs(title, notes, workouts:program_exercises(
+              id, workout_number, position, workout_title, warmup, sets, reps_min, reps_max,
+              notes, exercise:exercises!program_exercises_exercise_id_fkey(name, demo_reference)
+            ))`)
+          .eq('member_id', memberId)
+          .lte('starts_on', latest)
+          .or(`ends_before.is.null,ends_before.gt.${earliest}`)
+          .order('starts_on', { ascending: false })
+          .abortSignal(signal);
+        if (failure) throw failure;
+        return data.find(row => {
+          const today = assignmentDay(now, row.training_time_zone);
+          return row.starts_on <= today && (row.ends_before === null || today < row.ends_before);
         });
-      } else {
-        throw new Error('Program unavailable');
+      };
+      let assignment = await findCurrent();
+      if (signal.aborted) return;
+      const standardNeedsDays = assignment?.program?.title === 'FORM Original Five-Day Program'
+        && assignment.days.map(day => day.iso_weekday).sort().join(',') !== '1,2,4,5,6';
+      if (!assignment || standardNeedsDays) {
+        const { error: failure } = await client.rpc('form_ensure_standard_assignment').abortSignal(signal);
+        if (failure) throw failure;
+        assignment = await findCurrent();
       }
+      if (signal.aborted) return;
+      if (!assignment?.program?.workouts.length) throw new Error('Program unavailable');
+      const today = () => assignmentDay(new Date(), assignment.training_time_zone);
+      checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
+      await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
+      if (!signal.aborted) showMemberChecklist(true);
     } catch {
-      if (request.signal.aborted) return;
-      title.textContent = 'Program unavailable';
-      setError('We couldn’t load your program. Click Check again to retry.');
+      if (signal.aborted) return;
+      checklist.replaceChildren();
+      byId('description').textContent = 'Your workout could not be loaded.';
+      setError('Try again to load your training checklist.');
     }
   }
 
@@ -437,20 +439,26 @@
   });
 
   retry.addEventListener('click', checkAccess);
-  signOut.addEventListener('click', async () => {
-    signOut.disabled = true;
+  const leaveAccount = async () => {
+    signOut.disabled = memberSignOut.disabled = true;
     try {
       const { error: failure } = await client.auth.signOut({ scope: 'local' });
       if (failure) throw failure;
       show('signed_out');
       byId('email').focus();
     } catch {
-      error.textContent = 'FORM could not sign you out. Try again or close this tab.';
-      error.hidden = false;
+      const message = 'FORM could not sign you out. Try again or close this tab.';
+      const status = byId('checklist-status');
+      if (status && !checklist.hidden) {
+        status.textContent = message;
+        status.hidden = false;
+      } else setError(message);
     } finally {
-      signOut.disabled = false;
+      signOut.disabled = memberSignOut.disabled = false;
     }
-  });
+  };
+  signOut.addEventListener('click', leaveAccount);
+  memberSignOut.addEventListener('click', leaveAccount);
 
   void start();
 })();

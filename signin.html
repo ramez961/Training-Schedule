@@ -13,8 +13,9 @@
   <!-- Open the CDN and Supabase connections while the page is still parsing. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
-  <link rel="stylesheet" href="assets/brand.css">
-  <link rel="stylesheet" href="signin.css">
+  <link id="brand-styles" rel="stylesheet" href="assets/brand.css">
+  <link id="signin-styles" rel="stylesheet" href="signin.css">
+  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
@@ -29,11 +30,6 @@
     <a class="club-logo" href="https://ramez961.github.io/FORM-Athletic-Club/" aria-label="FORM Athletic Club home">
       <img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup>
     </a>
-    <nav class="club-nav" aria-label="Club links">
-      <a class="club-link" href="./">Training checklist</a>
-      <a class="club-link" href="account.html">Account</a>
-      <a class="club-link" href="https://ramez961.github.io/FORM-Athletic-Club/">Explore the club ↗</a>
-    </nav>
   </header>
   <main class="layout" id="main">
     <section class="card" aria-labelledby="title" aria-busy="true">
@@ -102,12 +98,6 @@
           <p id="assignment-result" role="status" hidden></p>
         </form>
       </details>
-      <section id="member-dashboard" aria-labelledby="program-title" hidden>
-        <p id="upcoming-program" hidden></p>
-        <h2 id="program-title" aria-live="polite">Your program</h2>
-        <details id="member-program-notes" hidden><summary>Training notes</summary><p id="program-notes"></p></details>
-        <div id="workout-log"></div>
-      </section>
       <p id="error" role="alert" hidden></p>
       <div class="actions">
         <button id="retry" type="button" class="primary" hidden>Check again</button>
@@ -115,8 +105,25 @@
       </div>
     </section>
   </main>
+  <main id="member-checklist" hidden></main>
+  <template id="checklist-template">
+<div class="brand"><span class="brand-dot" aria-hidden="true"></span> YOUR TRAINING COMPANION</div>
+<h1>Your pace.<br><em>Your progress.</em></h1><p class="intro">Your five-day training checklist.</p>
+<p class="learn-note">Tap an exercise GIF to view it. Start light and ask a trainer to check your setup.</p>
+<div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><div class="calendar-tools"><button type="button" id="goToday">Today</button><button type="button" class="skip-action" id="skipToday">Skip today</button></div></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
+<p id="rest" class="rest" hidden>Today is a rest day. Your workouts are ready below.</p>
+<section id="session" role="tabpanel" tabindex="0"></section>
+<div class="notes"><details><summary>Training notes</summary><p><b>Effort:</b> Leave 1–2 reps in reserve on most sets.</p><p><b>Rest:</b> 2–3 minutes for compound lifts; 60–120 seconds for isolation work.</p><p><b>Progression:</b> Reach the top of the rep range on every set with clean technique, then increase weight slightly.</p><p><b>Shoulder:</b> Use comfortable ranges. Stop movements that reproduce pain; have persistent symptoms assessed by a physiotherapist.</p></details></div>
+<div class="bottom"><p class="saved" id="saveNote">Weights save to your account. Reset clears checks only.</p><button type="button" class="reset" id="reset">Reset this workout</button></div>
+
+<p id="checklist-status" class="checklist-status" role="status" hidden></p>
+<dialog id="demoDialog" class="demo-dialog" aria-labelledby="demoTitle"><div class="demo-header"><h2 id="demoTitle"></h2><button type="button" class="demo-close" id="closeDemo" aria-label="Close exercise demonstration">×</button></div><img class="demo-image" id="demoImage" width="180" height="180" alt=""><p class="demo-size">Original size</p><details id="demoCues"><summary>Form cues</summary><ol id="demoCueList"></ol></details><p class="demo-source">© Gym visual — <a href="https://gymvisual.com/" target="_blank" rel="noopener noreferrer">gymvisual.com</a><br><a id="demoSource" target="_blank" rel="noopener noreferrer">GIF source ↗</a> · <a id="demoTechnique" target="_blank" rel="noopener noreferrer">Technique guide ↗</a></p></dialog>
+<dialog id="skipDialog" class="skip-dialog" aria-labelledby="skipTitle"><h2 id="skipTitle">Skip today?</h2><p id="skipSummary"></p><p class="skip-help">One workout per day, no more than three training days in a row, and a recovery day between upper-body sessions or between lower-body sessions. Some weeks have extra rest days while the calendar realigns. Saved weights and checks stay with each workout.</p><h3 class="preview-title">Next 14 days</h3><ol id="skipPreview" class="skip-preview"></ol><p id="skipError" class="skip-error" role="alert"></p><div class="actions"><button type="button" class="reset" id="cancelSkip">Cancel</button><button type="button" class="primary" id="applySkip">Skip and rearrange</button></div></dialog>
+<dialog id="resetDialog"><h2>Start fresh?</h2><p id="resetText"></p><div class="actions"><button type="button" class="reset" id="cancelReset">Cancel</button><button type="button" class="primary" id="confirmReset">Reset</button></div></dialog>
+</template>
   <footer class="club-footer">
     <p>Your pace. Your progress.</p>
+    <button id="member-sign-out" class="reset" type="button" hidden>Sign out</button>
     <small>© 2026 FORM Athletic Club · Member area.</small>
   </footer>
 </body>

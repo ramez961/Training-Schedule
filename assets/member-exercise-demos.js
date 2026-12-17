@@ -438,38 +438,32 @@
     return node;
   }
 
-  function showDemo(guide, exerciseName) {
-    const dialog = element('dialog', '', { class: 'form-member-demo', 'aria-labelledby': 'member-demo-title' });
-    const close = element('button', 'Close', { type: 'button', class: 'secondary', autofocus: '' });
-    const image = element('img', '', { src: guide.image, width: '180', height: '180', alt: guide.exerciseName });
-    const cues = element('details');
-    cues.append(element('summary', 'Form cues'));
-    const list = element('ol');
-    for (const cue of guide.cues) list.append(element('li', cue));
-    cues.append(list);
-    const source = element('a', '© Gym visual', { href: 'https://gymvisual.com/', target: '_blank', rel: 'noopener noreferrer' });
-    const instructions = element('a', 'Technique guide', { href: guide.techniqueUrl, target: '_blank', rel: 'noopener noreferrer' });
-    const links = element('div', '', { class: 'member-demo-links' });
-    links.append(source, instructions);
-    dialog.append(element('h2', exerciseName, { id: 'member-demo-title' }), image, cues, links, close);
-    close.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
-  }
 
-  window.formExercisePreview = exercise => {
-    if (!exercise) return null;
+  window.formExercisePreview = (exercise, dialog) => {
     const guide = paths.get(exercise.demo_reference) || localGuides.get(exercise.name?.trim().toLowerCase());
     if (!guide) return null;
-    const preview = element('aside', '', { class: 'member-exercise-preview' });
+    const preview = element('div', '', { class: 'exercise-preview' });
     const button = element('button', '', {
-      type: 'button', class: 'member-gif-trigger', 'aria-label': 'View ' + exercise.name + ' demonstration'
+      type: 'button', class: 'gif-trigger', 'aria-label': 'View ' + exercise.name + ' demonstration'
     });
-    button.append(element('img', '', { src: guide.image, alt: '', loading: 'lazy', decoding: 'async', width: '110', height: '110' }),
-      element('span', 'View demo'));
-    button.addEventListener('click', () => showDemo(guide, exercise.name));
-    preview.append(button);
+    const alt = guide.exerciseName + ' — © Gym visual';
+    button.append(element('img', '', {
+      src: guide.image, alt, loading: 'lazy', decoding: 'async', width: '110', height: '110'
+    }), element('span', 'Tap to view'));
+    button.addEventListener('click', () => {
+      const image = dialog.querySelector('#demoImage');
+      dialog.querySelector('#demoTitle').textContent = exercise.name;
+      image.src = guide.image;
+      image.alt = alt;
+      dialog.querySelector('#demoCueList').replaceChildren(...guide.cues.map(cue => element('li', cue)));
+      dialog.querySelector('#demoCues').open = false;
+      dialog.querySelector('#demoSource').href = guide.url;
+      dialog.querySelector('#demoTechnique').href = guide.techniqueUrl;
+      dialog.showModal();
+    });
+    preview.append(button, element('a', '© Gym visual', {
+      class: 'thumb-credit', href: 'https://gymvisual.com/', target: '_blank', rel: 'noopener noreferrer'
+    }));
     return preview;
   };
 })();

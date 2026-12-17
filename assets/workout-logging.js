@@ -1,478 +1,406 @@
 (() => {
   'use strict';
 
-  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const sessionFields = 'id, scheduled_on, state, notes, prescription_snapshot, sets:workout_sets(prescription_id, set_number, reps, load, load_unit, notes)';
-
-  function element(tag, text, attributes = {}) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-    if (text) node.textContent = text;
-    return node;
-  }
+  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const standardTitle = 'FORM Original Five-Day Program';
+  const standardDays = [1, 2, 4, 5, 6];
+  const html = value => String(value ?? '').replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const conciseDate = { day: 'numeric', month: 'short' };
 
   window.mountFormWorkout = async ({ root, client, assignment, memberId, today, signal }) => {
-    const isoWeekday = date => new Date(date + 'T12:00:00Z').getUTCDay() || 7;
-    const shiftDate = (date, offset) => {
-      const value = new Date(date + 'T12:00:00Z');
-      value.setUTCDate(value.getUTCDate() + offset);
-      return value.toISOString().slice(0, 10);
-    };
-    let selected = today;
-    let days = new Set(assignment.days.map(day => day.iso_weekday));
-    let weekSessions = [];
+    const byId = id => root.querySelector('#' + id);
+    const tabs = root.querySelector('.days');
+    const panel = byId('session');
+    const skipDialog = byId('skipDialog');
+    const resetDialog = byId('resetDialog');
+    const demoDialog = byId('demoDialog');
+    const standard = assignment.program.title === standardTitle;
+    if (!standard) {
+      root.querySelector('.intro').textContent = assignment.program.title;
+      const notes = root.querySelector('.notes details');
+      notes.replaceChildren(notes.querySelector('summary'), ...(assignment.program.notes || '').split('\n').filter(Boolean).map(text => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        return p;
+      }));
+    }
+
+    const byNumber = new Map();
+    for (const exercise of assignment.program.workouts) {
+      const entries = byNumber.get(exercise.workout_number) || [];
+      entries.push(exercise);
+      byNumber.set(exercise.workout_number, entries);
+    }
+    const workouts = [...byNumber.entries()].sort(([a], [b]) => a - b);
+    const numbers = workouts.map(([number]) => number);
+    const days = standard ? standardDays : assignment.days.map(day => day.iso_weekday).sort((a, b) => a - b);
+    const template = labels.map((_, index) => {
+      const slot = days.indexOf(index + 1);
+      return slot === -1 ? null : slot % workouts.length;
+    });
+    const groups = workouts.map(([, exercises]) => /lower|leg/i.test(exercises[0].workout_title) ? 'lower' : 'upper');
+    const planner = window.formBuildSkipPlanner(template, groups);
+    const { add, weekday, normal, fromKey } = planner;
+    const brief = date => fromKey(date).toLocaleDateString('en', conciseDate);
+    const long = date => fromKey(date).toLocaleDateString('en', { ...conciseDate, weekday: 'long' });
+    const weekOf = date => add(date, -weekday(date));
+    const title = number => byNumber.get(number)?.[0].workout_title;
+    const tabTitle = number => standard && number === 5 ? 'Arms' : title(number);
+    let selected = today();
+    let sessions = [];
     let skips = [];
-    let controlsAvailable = false;
-    const available = new Map();
-    for (const prescription of assignment.program.workouts) {
-      const entries = available.get(prescription.workout_number) || [];
-      entries.push(prescription);
-      available.set(prescription.workout_number, entries);
-    }
-    const workouts = [...available.entries()].sort((a, b) => a[0] - b[0]);
-    function workoutForDay(weekday) {
-      const ordered = [...days].sort((a, b) => a - b);
-      const index = ordered.indexOf(weekday);
-      return index < 0 || workouts.length === 0 ? null : workouts[index % workouts.length];
+    let weights = new Map();
+    let saving = false;
+    let loadingWeek = false;
+    let pendingSkip;
+    let renderedWorkout;
+    let weightWrites = Promise.resolve();
+
+    function setStatus(message) {
+      const status = byId('checklist-status');
+      status.textContent = message;
+      status.hidden = !message;
     }
 
-    function warmupCard(text) {
-      const warmup = element('details');
-      const list = element('ol', '', { class: 'program-warmup-list' });
-      for (const step of text.split(/\r?\n/).filter(Boolean)) list.append(element('li', step));
-      warmup.open = true;
-      warmup.append(element('summary', 'Warmup'), list);
-      return warmup;
-    }
-    let busy = false;
-    let controls;
-    const status = element('p', '', { role: 'status', class: 'workout-status' });
-
-    async function loadWeek() {
-      const monday = shiftDate(selected, 1 - isoWeekday(selected));
-      const { data, error } = await client.from('workout_sessions')
-        .select(controlsAvailable ? sessionFields.replace('load_unit, notes)', 'load_unit, notes, checked)') : sessionFields)
-        .eq('member_id', memberId)
-        .gte('scheduled_on', monday)
-        .lte('scheduled_on', shiftDate(monday, 6))
-        .neq('state', 'voided')
-        .order('scheduled_on', { ascending: false })
-        .abortSignal(signal);
+    async function result(request) {
+      const { data, error } = await request.abortSignal(signal);
       if (error) throw error;
-      weekSessions = data;
+      return data;
     }
 
+    const rpc = (name, args) => result(client.rpc(name, args));
+    const sessionOn = date => sessions.find(session => session.scheduled_on === date);
+    const skippedOn = date => skips.some(skip => skip.skipped_on === date);
+    function planned(date) {
+      if (date < assignment.starts_on || (assignment.ends_before && date >= assignment.ends_before)) return null;
+      const latest = skips.find(skip => skip.skipped_on <= date);
+      if (latest && Object.hasOwn(latest.plan, date)) return latest.plan[date];
+      return numbers[normal(date)] ?? null;
+    }
+
+    async function loadSessions(date) {
+      return result(client.from('workout_sessions')
+        .select('scheduled_on, workout_number, prescription_snapshot, sets:workout_sets(prescription_id, set_number, checked, load, load_unit)')
+        .eq('member_id', memberId)
+        .gte('scheduled_on', weekOf(date))
+        .lte('scheduled_on', add(weekOf(date), 6))
+        .neq('state', 'voided'));
+    }
 
     async function loadSkips() {
-      const {data,error} = await client.from('workout_calendar_skips')
+      skips = await result(client.from('workout_calendar_skips')
         .select('skipped_on, restored_on, plan')
-        .eq('assignment_id', assignment.id).is('undone_at',null)
-        .gte('skipped_on',shiftDate(today,-64)).order('skipped_on',{ascending:false})
-        .abortSignal(signal);
-      if (error?.code === 'PGRST205' || error?.code === '42P01') return;
-      if (error) throw error;
-      controlsAvailable = true;
-      skips = data;
+        .eq('assignment_id', assignment.id).is('undone_at', null)
+        .order('skipped_on', { ascending: false }));
     }
 
-    function overrideFor(date) {
-      const latest = skips.find(skip => skip.skipped_on <= date);
-      return latest?.plan[date];
+    async function loadWeights() {
+      const rows = await result(client.from('workout_checklist_weights')
+        .select('prescription_id, weight_text')
+        .eq('member_id', memberId).eq('program_id', assignment.program_id));
+      weights = new Map(rows.map(row => [row.prescription_id, row.weight_text]));
     }
 
-    function plannedFor(date) {
-      if (date < assignment.starts_on || (assignment.ends_before && date >= assignment.ends_before)) return null;
-      const adjusted = overrideFor(date);
-      if (adjusted === null) return null;
-      if (adjusted === undefined) return workoutForDay(isoWeekday(date));
-      const entries = available.get(adjusted);
-      return entries ? [adjusted, entries] : null;
+    function renderCalendar() {
+      const first = weekOf(selected);
+      const currentToday = today();
+      byId('weekRange').textContent = `${brief(first)} – ${brief(add(first, 6))}`;
+      tabs.innerHTML = labels.map((label, i) => {
+        const date = add(first, i);
+        const number = sessionOn(date)?.workout_number ?? planned(date);
+        const shortTitle = sessionOn(date)?.prescription_snapshot.workout_title;
+        const name = number === null ? (skippedOn(date) ? 'Skipped' : 'Rest') :
+          tabTitle(number) || shortTitle;
+        return `<button type="button" class="day" role="tab" id="tab-${i}" aria-controls="session" aria-selected="${date === selected}" tabindex="${date === selected ? 0 : -1}" data-day="${i}" data-rest="${number === null}" data-today="${date === currentToday}"><b>${label}</b><span class="day-date">${brief(date)}</span><span>${html(name)}</span></button>`;
+      }).join('');
+      panel.setAttribute('aria-labelledby', 'tab-' + weekday(selected));
+      byId('skipToday').hidden = selected !== currentToday || planned(currentToday) === null || Boolean(sessionOn(currentToday));
+      byId('skipToday').disabled = saving;
+      const restored = skips[0]?.restored_on;
+      const adjusted = restored && restored > currentToday;
+      byId('scheduleStatus').hidden = !adjusted;
+      byId('scheduleMessage').textContent = adjusted ? `Adjusted schedule. Usual weekly pattern resumes ${long(restored)}.` : '';
+      byId('undoSkip').hidden = !skippedOn(currentToday);
+      byId('undoSkip').disabled = saving;
     }
 
-    function showSkipPreview() {
-      const index = number => workouts.findIndex(([id]) => id === number);
-      const groupNames = workouts.map(([,entries]) => /lower|leg/i.test(entries[0].workout_title) ? 'lower' : 'upper');
-      const template = weekdays.map((_,i) => {
-        const planned = workoutForDay(i+1);
-        return planned ? index(planned[0]) : null;
-      });
-      const planner = window.formBuildSkipPlanner(template,groupNames);
-      const planned = plannedFor(today);
-      let preview;
-      try {
-        preview = planner.plan(today, index(planned[0]), date => {
-          const entry = plannedFor(date);
-          return entry ? index(entry[0]) : null;
-        }, [today]);
-        if (assignment.ends_before && preview.restored > assignment.ends_before) throw new Error();
-      } catch {
-        status.textContent = 'No recovery-safe rearrangement fits this assignment. Your calendar is unchanged.';
-        return;
+    function restView(date) {
+      const skipped = skippedOn(date);
+      const sunday = weekday(date) === 6 && !skipped;
+      let note = weekday(date) === 2 ? 'Walking or light mobility.' : sunday ? 'Full recovery.' : 'Recovery day.';
+      if (skipped) {
+        let next = add(date, 1);
+        for (let i = 0; i < 65 && planned(next) === null; i++) next = add(next, 1);
+        note = planned(next) === null ? 'Your workout has been postponed.' :
+          `Your next workout is ${tabTitle(planned(next))} on ${long(next)}.`;
       }
-      const plan = Object.fromEntries(Object.entries(preview.changes).map(([date,n]) =>
-        [date,n === null ? null : workouts[n][0]]));
-      const dialog = element('dialog', '', { class:'form-member-demo', 'aria-label':'Skip today preview' });
-      dialog.append(heading('Skip today?'), element('p','Review the next 14 days before confirming.'));
-      const list = element('ol');
-      for(let offset=0;offset<14;offset++){
-        const day=shiftDate(today,offset);
-        const entry=Object.hasOwn(plan,day) ? available.get(plan[day]) : plannedFor(day)?.[1];
-        list.append(element('li',day+' · '+(offset===0?'Skipped':entry?.[0].workout_title||'Rest')));
-      }
-      const cancel = element('button','Cancel',{type:'button',class:'secondary',autofocus:''});
-      const apply = element('button','Skip and rearrange',{type:'button',class:'primary'});
-      const buttons = element('div','',{class:'actions'});
-      buttons.append(cancel,apply);
-      dialog.append(list,buttons);
-      cancel.addEventListener('click',()=>dialog.close());
-      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-      apply.addEventListener('click',()=>{
-        dialog.close();
-        void save(async()=>{
-          await rpc('form_skip_workout_today',{assignment:assignment.id,plan,restored_on:preview.restored});
-          await loadSkips();
-          if(!signal.aborted) render();
-        },'Workout skipped. Your upcoming calendar was rearranged.','Could not skip today. Check that no workout has already started in this period.');
-      });
-      document.body.append(dialog);
-      dialog.showModal();
+      const activity = sunday ? ['Take a full recovery day.', 'Keep to comfortable everyday movement; extra exercise is optional.'] :
+        ['Take an easy walk at a comfortable pace, if you feel like it.', 'Optional light mobility within a comfortable, pain-free range.'];
+      return `<div class="rest-card"><div class="meta">${long(date)}</div><h2>${skipped ? 'Workout postponed' : 'Rest day'}</h2><p>${html(note)}${skipped ? '' : ' No scheduled workout.'}</p><div class="rest-activities"><h3>${sunday ? 'Recovery activity' : 'Optional activity'}</h3><ul>${activity.map(text => `<li>${text}</li>`).join('')}</ul><p class="rest-reminder">Prioritize sleep and recovery.</p></div></div>`;
     }
 
-    function skipControls() {
-      const panel=element('div','',{class:'actions'});
-      if (!controlsAvailable || selected !== today) return panel;
-      if (skips.some(skip=>skip.skipped_on===today)) {
-        const undo=element('button','Undo last skip',{type:'button',class:'secondary'});
-        undo.addEventListener('click',()=>void save(async()=>{
-          await rpc('form_undo_workout_skip',{assignment:assignment.id});
-          await loadSkips();
-          if(!signal.aborted) render();
-        },'Skip undone.','Could not undo this skip. A workout may already have started.'));
-        panel.append(undo);
-      } else if (plannedFor(today) && !weekSessions.some(session=>session.scheduled_on===today)) {
-        const skip=element('button','Skip today',{type:'button',class:'secondary'});
-        skip.addEventListener('click',showSkipPreview);
-        panel.append(skip);
-      }
-      return panel;
+    function workoutOn(date) {
+      const session = sessionOn(date);
+      const number = session?.workout_number ?? planned(date);
+      if (number === null) return null;
+      const entries = byNumber.get(number)?.slice().sort((a, b) => a.position - b.position);
+      const exercises = session?.prescription_snapshot.exercises || entries?.map(entry => ({
+        ...entry, prescription_id: entry.id, name: entry.exercise?.name, demo_reference: entry.exercise?.demo_reference
+      }));
+      const [focus, ...warmup] = (session?.prescription_snapshot.warmup || entries?.[0].warmup || '').split('\n');
+      return {
+        title: session?.prescription_snapshot.workout_title || title(number),
+        exercises, focus: standard ? focus : '',
+        warmup: (standard ? warmup : [focus, ...warmup]).filter(Boolean),
+        number,
+        editable: date === today() && planned(date) !== null,
+        sets: session?.sets || []
+      };
     }
 
-    async function save(action, success, failure) {
-      if (busy || signal.aborted) return;
-      busy = true;
-      controls.disabled = true;
-      status.textContent = '';
-      try {
-        await action();
-        if (!signal.aborted) status.textContent = success;
-      } catch {
-        if (!signal.aborted) status.textContent = failure;
-      } finally {
-        busy = false;
-        controls.disabled = false;
-        controls.querySelector('[data-complete]')?.dispatchEvent(new Event('form:update-completion'));
-      }
-    }
-
-    async function rpc(name, args) {
-      const { error } = await client.rpc(name, args);
-      if (error) throw error;
-    }
-
-    function heading(title) {
-      return element('h2', title, { class: 'workout-heading' });
-    }
-
-    function preferences() {
-      const form = element('form');
-      const options = element('div', '', { class: 'workout-weekdays' });
-      weekdays.forEach((name, index) => {
-        const label = element('label');
-        const input = element('input', '', { type: 'checkbox', value: String(index + 1) });
-        input.checked = days.has(index + 1);
-        label.append(input, document.createTextNode(name));
-        options.append(label);
-      });
-      form.append(options,
-        element('button', 'Save training days', { type: 'submit', class: 'secondary' }));
-      form.addEventListener('submit', event => {
-        event.preventDefault();
-        const picked = [...options.querySelectorAll('input:checked')].map(input => Number(input.value));
-        if (!picked.length) {
-          status.textContent = 'Select at least one training day.';
-          return;
+    function updateChecks() {
+      const workout = renderedWorkout;
+      let total = 0;
+      let complete = 0;
+      workout.exercises.forEach((exercise, index) => {
+        let count = 0;
+        for (let i = 1; i <= exercise.sets; i++) {
+          const checked = workout.sets.some(set =>
+            set.prescription_id === exercise.prescription_id && set.set_number === i && set.checked);
+          const button = panel.querySelector(`[data-ex="${index}"][data-set="${i}"]`);
+          button.setAttribute('aria-pressed', String(checked));
+          button.disabled = saving || !workout.editable;
+          if (checked) count++;
         }
-        void save(async () => {
-          await rpc('form_set_training_days', { assignment: assignment.id, weekdays: picked });
-          days = new Set(picked);
-          if (!signal.aborted) render();
-        }, 'Training days saved.', 'Could not save your training days. Try again.');
+        byId('exercise-' + index).classList.toggle('complete', count === exercise.sets);
+        complete += count;
+        total += exercise.sets;
       });
-      return form;
+      panel.querySelector('.fill').style.width = `${total ? complete / total * 100 : 0}%`;
+      panel.querySelector('.track').setAttribute('aria-valuenow', complete);
+      byId('progressText').textContent = complete === total ? 'Workout complete. Well done.' : `${complete} of ${total} sets complete`;
+      byId('reset').disabled = saving || !workout.editable || complete === 0;
     }
 
-    function calendarPanel() {
-      const panel = element('section', '', { class: 'member-calendar', 'aria-label': 'Training calendar' });
-      const startDate = shiftDate(selected, 1 - isoWeekday(selected));
-      const endDate = shiftDate(startDate, 6);
-      const formatter = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-      const dateLabel = date => formatter.format(new Date(date + 'T12:00:00Z'));
-      const navigation = element('div', '', { class: 'member-week-controls' });
-      const previous = element('button', '‹', { type: 'button', 'aria-label': 'Previous week' });
-      const next = element('button', '›', { type: 'button', 'aria-label': 'Next week' });
-      const current = element('button', 'Today', { type: 'button', 'aria-label': 'Today' });
-      previous.addEventListener('click', () => void chooseDate(shiftDate(selected, -7), 'Previous week'));
-      next.addEventListener('click', () => void chooseDate(shiftDate(selected, 7), 'Next week'));
-      current.addEventListener('click', () => void chooseDate(today, 'Today'));
-      navigation.append(previous, element('strong', dateLabel(startDate) + ' – ' + dateLabel(endDate)), current, next);
-      const week = element('div', '', { class: 'member-days', role: 'group', 'aria-label': 'Days of the week' });
-      weekdays.forEach((name, index) => {
-        const date = shiftDate(startDate, index);
-        const saved = weekSessions.find(session => session.scheduled_on === date);
-        const label = saved ? (saved.state === 'completed' ? 'Completed' : 'In progress')
-          : overrideFor(date) === null ? 'Skipped' : plannedFor(date)?.[1][0].workout_title || 'Rest';
-        const day = element('button', '', {
-          type: 'button', 'aria-pressed': String(date === selected), 'data-member-date': date
-        });
-        if (date === today) day.setAttribute('aria-current', 'date');
-        day.append(element('strong', name), element('span', dateLabel(date)), element('span', label));
-        day.addEventListener('click', () => void chooseDate(date));
-        week.append(day);
-      });
-      panel.append(navigation, week);
-      return panel;
-    }
-
-    async function chooseDate(date, navLabel) {
-      if (signal.aborted || busy || date === selected) return;
-      const previous = selected;
-      const oldWeek = weekSessions;
-      selected = date;
-      await save(async () => {
-        try {
-          await loadWeek();
-        } catch (error) {
-          selected = previous;
-          weekSessions = oldWeek;
-          throw error;
-        }
-        if (!signal.aborted) render();
-      }, '', 'Could not load that week. Try again.');
-      if (!signal.aborted && selected === date) {
-        const focus = navLabel ? controls.querySelector(`button[aria-label="${navLabel}"]`)
-          : controls.querySelector(`[data-member-date="${date}"]`);
-        focus?.focus();
-      }
-    }
-
-    function exercisePreview(entries) {
-      const list = element('div');
-      for (const entry of entries) {
-        const card = element('article', '', { class: 'member-exercise' });
-        const info = element('div', '', { class: 'member-exercise-info' });
-        const reps = entry.reps_min === entry.reps_max ? entry.reps_min : `${entry.reps_min}–${entry.reps_max}`;
-        const rest = entry.rest_seconds ? ` · ${entry.rest_seconds} seconds rest` : '';
-        const per = /^Per (arm|leg|side)\.$/i.exec(entry.notes || '');
-        info.append(element('h3', entry.exercise?.name || 'Exercise unavailable'),
-          element('p', `${entry.sets} sets × ${reps} reps${per ? ' / ' + per[1] : ''}${rest}`, { class: 'program-prescription' }));
-        if (entry.notes && !per) info.append(element('p', entry.notes));
-        card.append(info);
-        const demo = window.formExercisePreview(entry.exercise);
-        if (demo) card.append(demo);
-        list.append(card);
-      }
-      return list;
-    }
-
-    function startPanel() {
-      const panel = element('section', '', { class: 'workout-panel' });
-      if (!workouts.length) return panel;
-      const planned = plannedFor(selected);
-      if (!planned) {
-        panel.append(heading(overrideFor(selected) === null ? 'Workout skipped' : 'Rest day'), element('p', 'No workout scheduled.'));
-        if (!days.size) panel.append(element('p', 'Set your training days to plan your week.'));
-        return panel;
-      }
-      const picker = element('select', '', { 'aria-label': 'Workout' });
-      for (const [number, entries] of workouts) {
-        picker.append(element('option', entries[0].workout_title, { value: String(number) }));
-      }
-      picker.value = String(planned[0]);
-      const start = element('button', '', { type: 'button', class: 'primary' });
-      const preview = element('div');
-      function selectWorkout() {
-        const entries = [...available.get(Number(picker.value))].sort((a, b) => a.position - b.position);
-        start.textContent = 'Start ' + entries[0].workout_title;
-        const children = [heading(entries[0].workout_title)];
-        if (entries[0].warmup) children.push(warmupCard(entries[0].warmup));
-        children.push(exercisePreview(entries));
-        preview.replaceChildren(...children);
-      }
-      picker.addEventListener('change', selectWorkout);
-      start.addEventListener('click', () => void save(async () => {
-        let alreadyScheduled;
-        try {
-          await rpc('form_schedule_workout', {
-            assignment: assignment.id, workout: Number(picker.value), workout_date: today
-          });
-        } catch (error) { alreadyScheduled = error; }
-        await loadWeek();
-        if (!weekSessions.some(session => session.scheduled_on === today)) {
-          throw alreadyScheduled || new Error('Workout has not loaded');
-        }
-        if (!signal.aborted) render();
-      }, 'Workout ready.', 'Could not open today’s workout. Try again.'));
-      if (workouts.length > 1 && overrideFor(selected) === undefined) panel.append(picker);
-      panel.append(preview);
-      if (selected === today) panel.append(start);
-      else if (selected > today) panel.append(element('p', 'You can start this workout on its training day.'));
-      selectWorkout();
-      return panel;
-    }
-
-    function savedSetText(set) {
-      return set.load == null ? `${set.reps} reps` : `${set.reps} reps · ${set.load} ${set.load_unit}`;
-    }
-
-    function sessionPanel(session, editable) {
-      const snapshot = session.prescription_snapshot;
-      const completed = session.state === 'completed';
-      const panel = element('section', '', { class: 'workout-panel' });
-      panel.append(heading(snapshot.workout_title),
-        element('p', completed ? `Completed · ${session.scheduled_on}` : `In progress · ${session.scheduled_on}`));
-      if (snapshot.warmup) panel.append(warmupCard(snapshot.warmup));
-      const rows = [];
-      let meter;
-      const complete = element('button', 'Mark complete', {
-        type: 'button', class: 'primary', 'data-complete': ''
-      });
-      function updateCompletion() {
-        if (meter) meter.value = rows.filter(row => row.saved).length;
-        complete.disabled = busy || !rows.some(row => row.saved) || rows.some(row => row.dirty);
-      }
-      complete.addEventListener('form:update-completion', updateCompletion);
-      for (const exercise of snapshot.exercises) {
-        const card = element('article', '', { class: 'member-exercise' });
-        const group = element('div', '', { class: 'member-exercise-info' });
-        card.append(group);
-        const demo = window.formExercisePreview(exercise);
-        if (demo) card.append(demo);
-        group.append(element('h3', exercise.name));
-        const reps = exercise.reps_min === exercise.reps_max ? exercise.reps_min : `${exercise.reps_min}–${exercise.reps_max}`;
-        const qualifier = /^Per (arm|leg|side)\.$/i.exec(exercise.notes || '');
-        group.append(element('p', `${exercise.sets} sets × ${reps} reps${qualifier ? ' / ' + qualifier[1] : ''}`, { class: 'program-prescription' }));
-        if (exercise.notes && !qualifier) group.append(element('p', exercise.notes));
-        const existing = session.sets.filter(set => set.prescription_id === exercise.prescription_id);
-        if (!editable) {
-          const list = element('ul');
-          for (const set of existing.sort((a, b) => a.set_number - b.set_number)) {
-            list.append(element('li', `Set ${set.set_number} · ${savedSetText(set)}`));
-          }
-          if (existing.length) group.append(list);
-          panel.append(card);
-          continue;
-        }
-        for (let number = 1; number <= exercise.sets; number++) {
-          const saved = existing.find(set => set.set_number === number);
-          const row = { saved: Boolean(saved && saved.checked !== false), dirty: false };
-          rows.push(row);
-          const form = element('form', '', { class: 'workout-set' });
-          const reps = element('input', '', { type: 'number', min: '1', max: '32767', step: '1', required: '' });
-          const load = element('input', '', { type: 'number', min: '0', max: '9999999.999', step: '0.001' });
-          const unit = element('select');
-          unit.append(element('option', 'kg', { value: 'kg' }), element('option', 'lb', { value: 'lb' }));
-          const repsLabel = element('label', 'Reps');
-          repsLabel.append(reps);
-          const loadLabel = element('label', 'Weight');
-          loadLabel.append(load);
-          const unitLabel = element('label', 'Unit');
-          unitLabel.append(unit);
-          const button = element('button', row.saved ? 'Update set' : 'Save set', { type: 'submit', class: 'secondary' });
-          if (saved) {
-            reps.value = saved.reps;
-            load.value = saved.load ?? '';
-            unit.value = saved.load_unit || 'kg';
-          }
-          form.addEventListener('input', () => {
-            row.dirty = true;
-            updateCompletion();
-          });
-          form.addEventListener('submit', event => {
-            event.preventDefault();
-            const weight = load.value === '' ? null : Number(load.value);
-            const logged = {
-              session: session.id,
-              prescription: exercise.prescription_id,
-              requested_set_number: number,
-              actual_reps: Number(reps.value),
-              actual_load: weight,
-              unit: weight === null ? null : unit.value,
-              set_notes: saved?.notes || ''
-            };
-            void save(async () => {
-              await rpc('form_save_workout_set', logged);
-              row.saved = true;
-              row.dirty = false;
-              button.textContent = 'Update set';
-            }, `Set ${number} saved.`, 'Could not save this set. Try again.');
-          });
-          form.append(element('strong', `Set ${number}`), repsLabel, loadLabel, unitLabel, button);
-          group.append(form);
-        }
-        panel.append(card);
-      }
-      if (editable) {
-        if (controlsAvailable) {
-          const reset = element('button', 'Reset this workout', {type:'button',class:'secondary'});
-          reset.addEventListener('click', () => {
-            if (!window.confirm('Clear the saved set checks for this workout? Your weights and reps stay saved.')) return;
-            void save(async()=>{
-              await rpc('form_reset_workout_checks',{session:session.id});
-              await loadWeek();
-              if(!signal.aborted) render();
-            },'Set checks cleared. Weights and reps are still saved.','Could not reset this workout.');
-          });
-          panel.append(reset);
-        }
-        meter = element('progress', '', { 'aria-label': 'Saved sets', max: String(rows.length || 1) });
-        meter.value = rows.filter(row => row.saved).length;
-        panel.prepend(meter);
-        panel.append(element('p', 'Save at least one set and any changes before marking the workout complete.'), complete);
-        complete.addEventListener('click', () => {
-          if (complete.disabled) return;
-          void save(async () => {
-            await rpc('form_update_workout_session', {
-              session: session.id, new_state: 'completed', workout_date: session.scheduled_on,
-              actual_completion: null, session_notes: session.notes || ''
-            });
-            await loadWeek();
-            if (!signal.aborted) render();
-          }, 'Workout completed and saved.', 'Could not confirm completion. Click Check again to verify.');
-        });
-        updateCompletion();
-      }
-      return panel;
+    function exerciseCard(exercise, index) {
+      const name = html(exercise.name || 'Exercise unavailable');
+      const reps = exercise.reps_min === exercise.reps_max ? exercise.reps_min : `${exercise.reps_min}–${exercise.reps_max}`;
+      const per = /^Per (arm|leg|side)\.$/i.exec(exercise.notes || '');
+      return `<article class="exercise" id="exercise-${index}"><div class="exercise-info"><div class="exercise-head"><span class="num">${String(index + 1).padStart(2, '0')}</span><h3>${name}</h3></div><p class="prescription">${exercise.sets} × ${reps}${per ? ' / ' + per[1] : ''}</p>${exercise.notes && !per ? `<p>${html(exercise.notes)}</p>` : ''}<label class="weight-field" for="weight-${index}">Weight<input id="weight-${index}" type="text" maxlength="40" placeholder="e.g. 20 kg" autocomplete="off" spellcheck="false" aria-label="${name} weight" data-weight="${index}"></label><div class="sets" role="group" aria-label="${name} sets">${Array.from({ length: exercise.sets }, (_, i) => `<button type="button" class="set" aria-label="${name}, set ${i + 1}" aria-pressed="false" data-ex="${index}" data-set="${i + 1}">Set ${i + 1}</button>`).join('')}</div></div></article>`;
     }
 
     function render() {
-      controls = element('fieldset', '', { class: 'workout-controls' });
-      controls.append(calendarPanel(), skipControls());
-      const settings = element('details', '', { class: 'member-training-settings' });
-      settings.open = days.size === 0;
-      settings.append(element('summary', 'Training days'), preferences());
-      controls.append(settings);
-      const saved = weekSessions.find(session => session.scheduled_on === selected);
-      controls.append(saved ? sessionPanel(saved, saved.state !== 'completed') : startPanel());
-      root.replaceChildren(controls, status);
+      renderCalendar();
+      renderedWorkout = workoutOn(selected);
+      const workout = renderedWorkout;
+      root.querySelector('.bottom').hidden = root.querySelector('.notes').hidden = !workout;
+      root.querySelector('.learn-note').textContent = workout ?
+        'Tap an exercise GIF to view it. Start light and ask a trainer to check your setup.' :
+        'Recovery days are part of your program. Keep activity easy and optional.';
+      if (!workout) {
+        panel.innerHTML = restView(selected);
+        return;
+      }
+      const total = workout.exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
+      panel.innerHTML = `<div class="meta">${long(selected)}</div><div class="sessiontop"><div><h2>${html(workout.title)}</h2>${workout.focus ? `<p>${html(workout.focus)}</p>` : ''}</div><div class="total">${total} sets · ${workout.exercises.length} exercises</div></div><div class="track" role="progressbar" aria-label="Sets completed" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><div class="fill"></div></div><div id="progressText" class="progress-label" aria-live="polite"></div>${workout.warmup.length ? `<details open><summary>Warmup</summary><ol>${workout.warmup.map(text => `<li>${html(text)}</li>`).join('')}</ol></details>` : ''}${workout.exercises.map(exerciseCard).join('')}`;
+      workout.exercises.forEach((exercise, index) => {
+        const existing = workout.sets.find(set => set.prescription_id === exercise.prescription_id && set.load !== null);
+        const weight = byId('weight-' + index);
+        weight.value = weights.get(exercise.prescription_id) ?? (existing ? `${existing.load} ${existing.load_unit}` : '');
+        weight.readOnly = !byNumber.get(workout.number)?.some(entry => entry.id === exercise.prescription_id);
+        const preview = window.formExercisePreview(exercise, demoDialog);
+        if (preview) byId('exercise-' + index).append(preview);
+      });
+      updateChecks();
     }
 
-    root.replaceChildren(element('p', 'Loading workout log…'));
-    try {
-      await loadSkips();
-      await loadWeek();
-      if (!signal.aborted) render();
-    } catch {
-      if (!signal.aborted) root.replaceChildren(element('p', 'Could not load your workout log. Click Check again to retry.'));
+    async function chooseDate(date) {
+      if (saving || loadingWeek || signal.aborted) return;
+      loadingWeek = true;
+      try {
+        await weightWrites;
+        if (weekOf(date) !== weekOf(selected)) sessions = await loadSessions(date);
+        if (signal.aborted) return;
+        selected = date;
+        render();
+        byId('tab-' + weekday(selected)).focus();
+      } catch {
+        if (!signal.aborted) setStatus('Could not load that week. Try again.');
+      } finally {
+        loadingWeek = false;
+      }
     }
+
+    async function save(action, failure) {
+      if (saving || loadingWeek || signal.aborted) return false;
+      saving = true;
+      setStatus('');
+      if (renderedWorkout) updateChecks();
+      try {
+        await weightWrites;
+        await action();
+        return !signal.aborted;
+      } catch {
+        if (!signal.aborted) setStatus(failure);
+        return false;
+      } finally {
+        saving = false;
+        if (!signal.aborted) {
+          renderCalendar();
+          if (renderedWorkout) updateChecks();
+        }
+      }
+    }
+
+    tabs.addEventListener('click', event => {
+      const button = event.target.closest('[data-day]');
+      if (button) void chooseDate(add(weekOf(selected), Number(button.dataset.day)));
+    });
+    tabs.addEventListener('keydown', event => {
+      const index = weekday(selected);
+      const day = { ArrowLeft: (index + 6) % 7, ArrowRight: (index + 1) % 7, Home: 0, End: 6 }[event.key];
+      if (day === undefined) return;
+      event.preventDefault();
+      void chooseDate(add(weekOf(selected), day));
+    });
+    byId('prevWeek').addEventListener('click', () => void chooseDate(add(selected, -7)));
+    byId('nextWeek').addEventListener('click', () => void chooseDate(add(selected, 7)));
+    byId('goToday').addEventListener('click', () => void chooseDate(today()));
+
+    panel.addEventListener('change', event => {
+      const input = event.target;
+      if (input.dataset.weight === undefined || input.readOnly) return;
+      const exercise = renderedWorkout.exercises[Number(input.dataset.weight)];
+      const value = input.value.trim();
+      weightWrites = weightWrites.then(async () => {
+        if (signal.aborted) return;
+        try {
+          await rpc('form_save_checklist_weight', {
+            assignment: assignment.id, prescription: exercise.prescription_id, weight_value: value
+          });
+          weights.set(exercise.prescription_id, value);
+          setStatus('');
+        } catch {
+          if (signal.aborted) return;
+          input.value = input.defaultValue = weights.get(exercise.prescription_id) ?? '';
+          setStatus('Could not save this weight. Enter it again to retry.');
+        }
+      });
+    });
+
+    panel.addEventListener('click', async event => {
+      const button = event.target.closest('[data-set]');
+      if (!button || !renderedWorkout.editable || selected !== today()) return;
+      const workout = renderedWorkout;
+      const exercise = workout.exercises[Number(button.dataset.ex)];
+      const setNumber = Number(button.dataset.set);
+      const checked = button.getAttribute('aria-pressed') !== 'true';
+      await save(async () => {
+        await rpc('form_update_checklist_checks', {
+          assignment: assignment.id, workout: workout.number, workout_date: selected,
+          prescription: exercise.prescription_id, set_number: setNumber, is_checked: checked
+        });
+        sessions = await loadSessions(selected);
+        workout.sets = sessionOn(selected)?.sets || [];
+      }, 'Could not save this set. Try again.');
+      if (button.isConnected) button.focus();
+    });
+
+    byId('reset').addEventListener('click', () => {
+      byId('resetText').textContent = `Clear all checks for ${renderedWorkout.title}? Your saved weights and other workouts will stay.`;
+      resetDialog.showModal();
+    });
+    byId('cancelReset').addEventListener('click', () => resetDialog.close());
+    byId('confirmReset').addEventListener('click', async () => {
+      if (selected !== today()) return;
+      const success = await save(async () => {
+        await rpc('form_update_checklist_checks', { assignment: assignment.id, workout: renderedWorkout.number, workout_date: selected });
+        sessions = await loadSessions(selected);
+        renderedWorkout.sets = sessionOn(selected)?.sets || [];
+      }, 'Could not reset this workout. Try again.');
+      resetDialog.close();
+      if (success) byId('tab-' + weekday(selected)).focus();
+    });
+
+    byId('skipToday').addEventListener('click', () => {
+      const date = today();
+      const number = planned(date);
+      if (selected !== date || number === null || sessionOn(date)) return;
+      byId('skipError').textContent = '';
+      byId('skipPreview').replaceChildren();
+      byId('skipSummary').textContent = '';
+      pendingSkip = null;
+      try {
+        const plan = planner.plan(date, numbers.indexOf(number), day => {
+          const next = planned(day);
+          return next === null ? null : numbers.indexOf(next);
+        }, [date]);
+        if (assignment.ends_before && plan.restored > assignment.ends_before) throw Error('Assignment ends before this plan resumes.');
+        const changes = Object.fromEntries(Object.entries(plan.changes).map(([day, index]) =>
+          [day, index === null ? null : numbers[index]]));
+        const next = Object.keys(changes).find(day => changes[day] === number);
+        if (!next) throw Error('No next workout found.');
+        pendingSkip = { date, changes, restored: plan.restored };
+        byId('skipSummary').textContent = `Move ${tabTitle(number)} to ${long(next)}. The remaining workouts stay in order, with recovery days between them. Your usual weekly pattern resumes ${long(plan.restored)}.`;
+        byId('skipPreview').innerHTML = Array.from({ length: 14 }, (_, offset) => {
+          const day = add(date, offset);
+          const item = Object.hasOwn(changes, day) ? changes[day] : planned(day);
+          return `<li><span>${long(day)}</span><strong>${html(day === date ? 'Skipped' : item === null ? 'Rest' : tabTitle(item))}</strong></li>`;
+        }).join('');
+      } catch {
+        byId('skipError').textContent = 'No recovery-safe rearrangement fits this assignment.';
+      }
+      byId('applySkip').disabled = !pendingSkip;
+      skipDialog.showModal();
+    });
+    byId('cancelSkip').addEventListener('click', () => skipDialog.close());
+    skipDialog.addEventListener('close', () => { pendingSkip = null; });
+    byId('applySkip').addEventListener('click', async event => {
+      const plan = pendingSkip;
+      if (!plan || saving) return;
+      if (plan.date !== today()) {
+        byId('skipError').textContent = 'The training day changed. Reopen the preview for today.';
+        return;
+      }
+      event.target.disabled = true;
+      const success = await save(async () => {
+        await rpc('form_skip_workout_today', { assignment: assignment.id, plan: plan.changes, restored_on: plan.restored });
+        await loadSkips();
+      }, '');
+      if (!signal.aborted && success) {
+        skipDialog.close();
+        render();
+        byId('goToday').focus();
+      } else if (!signal.aborted) {
+        byId('skipError').textContent = 'Could not save the skip. A workout in this period may have been started.';
+        event.target.disabled = false;
+      }
+    });
+    byId('undoSkip').addEventListener('click', async () => {
+      if (!skippedOn(today())) return;
+      const success = await save(async () => {
+        await rpc('form_undo_workout_skip', { assignment: assignment.id });
+        await loadSkips();
+      }, 'Could not undo the skip. A workout in this period may have been started.');
+      if (!signal.aborted && success) {
+        if (selected === today()) {
+          render();
+          byId('skipToday').focus();
+        } else await chooseDate(today());
+      }
+    });
+
+    byId('closeDemo').addEventListener('click', () => demoDialog.close());
+    demoDialog.addEventListener('close', () => byId('demoImage').removeAttribute('src'));
+    demoDialog.addEventListener('click', event => {
+      if (event.target !== demoDialog) return;
+      const bounds = demoDialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) demoDialog.close();
+    });
+
+    await Promise.all([loadSkips(), loadWeights(), loadSessions(selected).then(data => { sessions = data; })]);
+    if (!signal.aborted) render();
   };
 })();

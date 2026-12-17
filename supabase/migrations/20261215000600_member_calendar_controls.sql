@@ -54,7 +54,7 @@ begin
       or (d.value <> 'null'::jsonb and (jsonb_typeof(d.value) <> 'number' or not exists (
         select 1 from public.program_exercises p where p.program_id = target.program_id
           and p.workout_number = (d.value #>> '{}')::integer
-      )))
+      ))))
   then raise exception 'Invalid workout plan'; end if;
   if not exists (select 1 from jsonb_each(plan) d where d.value <> 'null'::jsonb)
   then raise exception 'No workout was rescheduled'; end if;
