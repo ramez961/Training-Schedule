@@ -126,12 +126,6 @@
     signOut
   };
 
-  const trainer = {
-    ...training,
-    requireTrainer: async () => (await sessionRole()) === 'trainer',
-    listMembers: () => pages(() => connection().rpc('form_list_coaching_members').order('last_name').order('first_name').order('id'))
-  };
-
   function ownerBackend() {
     return {
       ...training,
@@ -156,7 +150,7 @@
         const latest = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
         const [profiles, roles, memberships, assignments] = await Promise.all([
           pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at').order('id')),
-          pages(() => db.from('user_roles').select('id,user_id').in('role', ['owner', 'trainer']).order('id')),
+          pages(() => db.from('user_roles').select('id,user_id').eq('role', 'owner').order('id')),
           pages(() => db.from('memberships')
             .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
           pages(() => db.from('program_assignments')
@@ -200,30 +194,6 @@
         return { height, injury };
       },
 
-      async listTrainerAccess(memberId) {
-        const db = connection();
-        const [roles, grants] = await Promise.all([
-          pages(() => db.from('user_roles').select('id,user_id').eq('role', 'trainer').order('id')),
-          pages(() => db.from('trainer_assignments')
-            .select('id,trainer_id,can_view_training,can_view_photos,can_assign_program')
-            .eq('member_id', memberId).is('revoked_at', null).order('id'))
-        ]);
-        const grantsByTrainer = new Map(grants.map(grant => [grant.trainer_id, grant]));
-        const records = [];
-        for (let from = 0; from < roles.length; from += 100) {
-          const ids = roles.slice(from, from + 100).map(role => role.user_id);
-          records.push(...await read(db.from('profiles').select('id,first_name,last_name,contact_email').in('id', ids)));
-        }
-        return records.map(profile => ({ ...profile, grant: grantsByTrainer.get(profile.id) }));
-      },
-
-      saveCoachingAccess: ({ trainerId, memberId, enabled, viewPhotos, assignProgram }) =>
-        rpc('form_save_coaching_access', {
-          trainer: trainerId, member: memberId, enabled, view_photos: viewPhotos, assign_program: assignProgram
-        }),
-
-      setTrainerRole: (id, enabled) => rpc('form_set_trainer_role', { trainer: id, enabled }),
-
       recordMembership({ memberId, endAt, amount, currency, paidOn, method }) {
         return rpc('form_record_membership', {
           member: memberId, end_at: endAt, paid_amount: amount, paid_currency: currency,
@@ -243,11 +213,6 @@
 
   if (document.body.hasAttribute('data-owner-dashboard')) {
     window.FormBackend = { mode: 'live', owner: ownerBackend() };
-    return;
-  }
-
-  if (document.body.hasAttribute('data-trainer-dashboard')) {
-    window.FormBackend = { mode: 'live', trainer };
     return;
   }
 

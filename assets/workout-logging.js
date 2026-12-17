@@ -198,7 +198,7 @@
       const workout = renderedWorkout;
       root.querySelector('.bottom').hidden = root.querySelector('.notes').hidden = !workout;
       root.querySelector('.learn-note').textContent = workout ?
-        'Tap an exercise GIF to view it. Start light and ask a trainer to check your setup.' :
+        'Tap an exercise GIF to view it. Start light and ask the club owner to check your setup.' :
         'Recovery days are part of your program. Keep activity easy and optional.';
       if (!workout) {
         panel.innerHTML = restView(selected);

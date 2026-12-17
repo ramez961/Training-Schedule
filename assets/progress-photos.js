@@ -137,7 +137,7 @@
       });
       const upload = node('button', 'Save and share photo', { type: 'submit', class: 'primary' });
       uploadForm.append(
-        node('p', 'Take a photo or choose an image. Saving shares it with the club owner and trainers who have photo access for your account.'),
+        node('p', 'Take a photo or choose an image. Saving shares it with the club owner.'),
         node('label', 'Photo angle', { for: angle.id }), angle,
         node('label', 'Progress photo', { for: file.id }), file, upload
       );

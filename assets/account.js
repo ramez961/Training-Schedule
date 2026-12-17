@@ -146,8 +146,8 @@
         location.replace('signin.html');
         return;
       }
-      if (account.state === 'owner' || account.state === 'trainer') {
-        location.replace(account.state === 'owner' ? 'owner.html' : 'trainer.html');
+      if (account.state === 'owner') {
+        location.replace('owner.html');
         return;
       }
       $('account-email').textContent = account.email || '';

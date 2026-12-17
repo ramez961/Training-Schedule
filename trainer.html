@@ -2,56 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1322">
-  <meta name="robots" content="noindex">
-  <title>Trainer dashboard | FORM Athletic Club</title>
-  <link rel="icon" href="assets/favicon.png">
-  <link rel="stylesheet" href="assets/brand.css">
-  <link rel="stylesheet" href="assets/app.css">
-  <link rel="stylesheet" href="assets/progress-photos.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-  <script defer src="assets/supabase-config.js"></script>
-  <script defer src="assets/backend.js"></script>
-  <script defer src="assets/ui.js"></script>
-  <script defer src="assets/progress-photos.js"></script>
-  <script defer src="assets/coaching.js"></script>
-  <script defer src="assets/trainer.js"></script>
+  <meta http-equiv="refresh" content="0; url=./signin.html">
+  <title>FORM sign-in</title>
 </head>
-<body data-trainer-dashboard aria-busy="true">
-  <a class="skip-link" href="#main">Skip to dashboard</a>
-  <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
-  <header class="club-header">
-    <a class="club-logo" href="signin.html" aria-label="FORM sign-in"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></a>
-    <button type="button" class="secondary small" id="trainer-sign-out" hidden>Sign out</button>
-  </header>
-  <main class="app" id="main">
-    <p id="trainer-loading" role="status">Checking trainer access…</p>
-    <div class="load-error" id="trainer-error" role="alert" hidden>
-      <p id="trainer-error-text"></p>
-      <button type="button" class="secondary small" id="trainer-retry">Try again</button>
-    </div>
-    <div id="trainer-dashboard" hidden>
-      <div class="app-head">
-        <div><h1>Trainer dashboard</h1><p>Assigned members and training progress.</p></div>
-        <button type="button" class="secondary small" id="trainer-refresh">Refresh</button>
-      </div>
-      <section class="panel" aria-labelledby="trainer-members-title">
-        <h2 id="trainer-members-title">Assigned members</h2>
-        <label for="trainer-search">Search by name</label>
-        <input type="search" id="trainer-search" autocomplete="off">
-        <div class="table-wrap">
-          <table class="members-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Current program</th></tr></thead>
-            <tbody id="trainer-members"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </main>
-  <dialog class="side-dialog" id="trainer-member-dialog" aria-labelledby="trainer-member-title">
-    <div class="side-body" id="trainer-member-panel"></div>
-  </dialog>
-  <footer class="club-footer"><p>Your pace. Your progress.</p></footer>
+<body>
+  <p><a href="./signin.html">Continue to sign-in</a></p>
 </body>
 </html>

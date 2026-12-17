@@ -30,7 +30,6 @@
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
     active: ['Your training checklist', 'Loading your workouts…'],
     owner_mfa_required: ['Two-step verification', 'Use an authenticator app to verify your owner login.'],
-    trainer: ['Trainer signed in', 'View the members assigned to you.'],
     unavailable: ['Access check unavailable', 'Check again to see your membership status.']
   };
 
@@ -39,7 +38,6 @@
     byId('title').textContent = title;
     byId('description').textContent = description;
     form.hidden = state !== 'signed_out';
-    byId('trainer-link').hidden = state !== 'trainer';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
     programRequest?.abort();

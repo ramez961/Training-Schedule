@@ -63,7 +63,6 @@
           <button class="primary" type="submit">Verify</button>
         </form>
       </div>
-      <a class="primary button-link" id="trainer-link" href="trainer.html" hidden>Open trainer dashboard</a>
       <p id="error" role="alert" hidden></p>
       <div class="actions">
         <button id="retry" type="button" class="primary" hidden>Check again</button>
@@ -75,7 +74,7 @@
   <template id="checklist-template">
 <div class="brand"><span class="brand-dot" aria-hidden="true"></span> YOUR TRAINING COMPANION</div>
 <h1>Your pace.<br><em>Your progress.</em></h1><p class="intro">Your five-day training checklist.</p>
-<p class="learn-note">Tap an exercise GIF to view it. Start light and ask a trainer to check your setup.</p>
+<p class="learn-note">Tap an exercise GIF to view it. Start light and ask the club owner to check your setup.</p>
 <div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><div class="calendar-tools"><button type="button" id="goToday">Today</button><button type="button" class="skip-action" id="skipToday">Skip today</button></div></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
 <p id="rest" class="rest" hidden>Today is a rest day. Your workouts are ready below.</p>
 <section id="session" role="tabpanel" tabindex="0"></section>
