@@ -100,7 +100,7 @@
 .name-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
 .name-link:hover { text-decoration-color: var(--green); }
 
-/* Member side panel (dialog) */
+/* Member detail page */
 #owner-member-page > p { margin: 0 0 16px; }
 #member-title { font-size: clamp(28px, 5vw, 42px); }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -194,3 +194,34 @@
 }
 .attention-notice { margin: 12px 0 4px; padding: 10px 12px; border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; }
 .attention .attention-request { grid-template-columns: minmax(0, 1fr) auto; }
+
+.dashboard-section-head {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 8px 16px; margin: 28px 0 12px;
+}
+.dashboard-section-head h2 { margin: 0; font-size: 24px; letter-spacing: -.6px; }
+.dashboard-section-head p { margin: 0; font-size: 13px; }
+.member-table-view, .member-cards { margin-top: 12px; }
+.member-cards { display: none; list-style: none; padding: 0; }
+.member-card {
+  display: grid; gap: 5px; padding: 14px 16px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--ink); text-decoration: none; overflow-wrap: anywhere;
+}
+.member-card:hover { border-color: var(--green); }
+.member-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 10px; }
+.member-card-program { font-size: 13px; }
+.member-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.member-tabs a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line);
+  border-radius: 4px; font-size: 13px; font-weight: 650; text-decoration: none;
+}
+.member-tabs a:hover { background: var(--surface); }
+.member-tabs a[aria-current] { color: #fff; background: var(--ink); border-color: var(--ink); }
+.member-tab-content > :first-child { border-top: 0; padding-top: 0; }
+.member-tab-content > .facts:first-child { padding-top: 14px; }
+.account-settings { display: grid; gap: 12px; scroll-margin-top: 16px; }
+.account-settings > h2 { margin: 0; font-size: 22px; }
+@media (max-width: 800px) {
+  .member-table-view { display: none; }
+  .member-cards { display: grid; gap: 8px; }
+}

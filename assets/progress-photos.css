@@ -9,7 +9,18 @@
 .photo-status { font-size: 13px; color: var(--muted); }
 .photo-status:empty { display: none; }
 .photo-list { padding: 0; margin: 16px 0; list-style: none; font-size: 13px; }
-.photo-list li { display: flex; flex-wrap: wrap; gap: 8px; margin: 7px 0; }
+.photo-list {
+  display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+}
+.photo-list li {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--paper);
+}
+.photo-entry-label { flex: 1 0 100%; display: grid; }
+.photo-entry-label time { font-weight: 700; color: var(--ink); }
+.photo-entry-label span { color: var(--muted); }
+.photo-add { margin: 8px 0; }
+.photo-form .actions .primary { margin: 0; }
 .photo-button {
   min-height: 40px; padding: 6px 12px; background: var(--paper); border: 1px solid var(--line);
   border-radius: 4px; font: inherit; font-size: 12px; color: var(--ink); cursor: pointer;

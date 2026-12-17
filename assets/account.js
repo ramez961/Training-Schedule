@@ -175,7 +175,6 @@
         renderProfile();
         $('username-hint').value = account.email || '';
         $('account-content').hidden = false;
-        $('account-photo-shortcut').hidden = false;
         mountProgressPhotos();
         await Promise.all([loadInjury(), loadRecords()]);
       } catch {

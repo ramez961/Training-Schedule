@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#142033">
-  <title>Member sign-in | FORM Athletic Club</title>
+  <title>Sign in | FORM Athletic Club</title>
   <link rel="icon" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
   <link rel="stylesheet" href="signin.css?v=shared-header-1">
   <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=shared-header-1" media="not all">
-  <link id="account-styles" rel="stylesheet" href="assets/app.css" media="not all">
-  <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css" media="not all">
+  <link id="account-styles" rel="stylesheet" href="assets/app.css?v=dashboard-ui-1" media="not all">
+  <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
@@ -26,9 +26,9 @@
   <script defer src="assets/supabase-config.js"></script>
   <script defer src="assets/backend.js?v=member-dashboard-2"></script>
   <script defer src="assets/ui.js"></script>
-  <script defer src="assets/progress-photos.js"></script>
-  <script defer src="assets/account.js?v=member-dashboard-2"></script>
-  <script defer src="signin.js?v=member-dashboard-2"></script>
+  <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
+  <script defer src="assets/account.js?v=dashboard-ui-1"></script>
+  <script defer src="signin.js?v=dashboard-ui-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -53,7 +53,7 @@
   <main class="layout" id="main">
     <section class="card" aria-labelledby="title" aria-busy="true">
       <div class="accent" aria-hidden="true"></div>
-      <h1 id="title">Member sign-in</h1>
+      <h1 id="title">Sign in</h1>
       <p id="description">Checking your session…</p>
       <form id="sign-in" hidden>
         <label for="email">Email</label>
@@ -79,8 +79,8 @@
         </form>
       </div>
       <p id="error" role="alert" hidden></p>
-      <button id="waiting-training-days" class="secondary" type="button" hidden>Choose training days</button>
       <div class="actions">
+        <button id="waiting-training-days" class="primary" type="button" hidden>Choose training days</button>
         <button id="retry" type="button" class="primary" hidden>Check again</button>
         <button id="sign-out" type="button" class="secondary" hidden>Sign out</button>
       </div>
@@ -95,7 +95,6 @@
         <h1>My account</h1>
         <p id="account-email" class="muted"></p>
       </div>
-      <a class="primary button-link" href="#photos" id="account-photo-shortcut" hidden>Add progress photo</a>
     </header>
     <p id="account-loading" role="status">Loading your account…</p>
     <div class="load-error" id="account-error" role="alert" hidden>
@@ -113,9 +112,7 @@
         <nav class="account-nav" aria-label="Account sections">
           <a href="#photos">Progress photos</a>
           <a href="#records">Personal records</a>
-          <a href="#profile">Profile</a>
-          <a href="#injury">Injury information</a>
-          <a href="#security">Password</a>
+          <a href="#settings">Settings</a>
         </nav>
         <div class="account-sections">
           <section class="panel" id="photos" aria-labelledby="photos-title">
@@ -127,63 +124,66 @@
             <p>Record a PR from an exercise in your training checklist.</p>
             <div id="personal-records"></div>
           </section>
-          <section class="panel" id="profile" aria-labelledby="profile-title">
-            <h2 id="profile-title">Profile</h2>
-            <form id="profile-form">
-              <div class="field-row">
-                <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80"></div>
-                <div><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80"></div>
-              </div>
-              <label for="contact-email">Contact email</label>
-              <input id="contact-email" name="contact_email" type="email" autocomplete="email">
-              <p class="form-note">For club messages. Your sign-in email is shown at the top of this page.</p>
-              <label for="phone">Phone</label>
-              <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
-              <div class="field-row">
-                <div>
-                  <label for="birth-date">Date of birth</label>
-                  <input id="birth-date" name="birth_date" type="date" autocomplete="bday">
-                  <p class="form-note" id="profile-age"></p>
+          <section class="account-settings" id="settings" aria-labelledby="settings-title">
+            <h2 id="settings-title">Settings</h2>
+            <section class="panel" id="profile" aria-labelledby="profile-title">
+              <h2 id="profile-title">Profile</h2>
+              <form id="profile-form">
+                <div class="field-row">
+                  <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80"></div>
+                  <div><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80"></div>
                 </div>
-                <div>
-                  <label for="sex">Sex</label>
-                  <select id="sex" name="sex"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select>
+                <label for="contact-email">Contact email</label>
+                <input id="contact-email" name="contact_email" type="email" autocomplete="email">
+                <p class="form-note">For club messages. Your sign-in email is shown at the top of this page.</p>
+                <label for="phone">Phone</label>
+                <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+                <div class="field-row">
+                  <div>
+                    <label for="birth-date">Date of birth</label>
+                    <input id="birth-date" name="birth_date" type="date" autocomplete="bday">
+                    <p class="form-note" id="profile-age"></p>
+                  </div>
+                  <div>
+                    <label for="sex">Sex</label>
+                    <select id="sex" name="sex"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select>
+                  </div>
                 </div>
-              </div>
-              <button type="submit" class="primary">Save profile</button>
-              <p class="form-note" id="profile-status" role="status"></p>
-            </form>
-            <form id="height-form">
-              <label for="height">Height (cm)</label>
-              <input id="height" type="number" min="1" max="300" step="0.1" required inputmode="decimal">
-              <button type="submit" class="secondary">Save height</button>
-              <p class="form-note" id="height-status" role="status"></p>
-            </form>
-          </section>
-          <section class="panel" id="injury" aria-labelledby="injury-title">
-            <h2 id="injury-title">Injury information</h2>
-            <p id="injury-status" role="status"></p>
-            <form id="injury-form" hidden>
-              <p id="injury-notice"></p>
-              <label for="current-injuries">Current injuries (optional)</label>
-              <textarea id="current-injuries" rows="4" maxlength="4000"></textarea>
-              <div class="choice">
-                <label><input type="checkbox" id="injury-consent" required> I have read the assessment notice.</label>
-              </div>
-              <button type="submit" class="primary">Save injury information</button>
-            </form>
-          </section>
-          <section class="panel" id="security" aria-labelledby="security-title">
-            <h2 id="security-title">Change password</h2>
-            <form id="password-form">
-              <input type="email" autocomplete="username" id="username-hint" hidden>
-              <label for="new-password">New password</label>
-              <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
-              <label for="confirm-password">Confirm new password</label>
-              <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
-              <button type="submit" class="primary">Change password</button>
-              <p class="form-note" id="password-status" role="status"></p>
-            </form>
+                <button type="submit" class="primary">Save profile</button>
+                <p class="form-note" id="profile-status" role="status"></p>
+              </form>
+              <form id="height-form">
+                <label for="height">Height (cm)</label>
+                <input id="height" type="number" min="1" max="300" step="0.1" required inputmode="decimal">
+                <button type="submit" class="secondary">Save height</button>
+                <p class="form-note" id="height-status" role="status"></p>
+              </form>
+            </section>
+            <section class="panel" id="injury" aria-labelledby="injury-title">
+              <h2 id="injury-title">Injury information</h2>
+              <p id="injury-status" role="status"></p>
+              <form id="injury-form" hidden>
+                <p id="injury-notice"></p>
+                <label for="current-injuries">Current injuries (optional)</label>
+                <textarea id="current-injuries" rows="4" maxlength="4000"></textarea>
+                <div class="choice">
+                  <label><input type="checkbox" id="injury-consent" required> I have read the assessment notice.</label>
+                </div>
+                <button type="submit" class="primary">Save injury information</button>
+              </form>
+            </section>
+            <section class="panel" id="security" aria-labelledby="security-title">
+              <h2 id="security-title">Change password</h2>
+              <form id="password-form">
+                <input type="email" autocomplete="username" id="username-hint" hidden>
+                <label for="new-password">New password</label>
+                <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+                <label for="confirm-password">Confirm new password</label>
+                <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+                <button type="submit" class="primary">Change password</button>
+                <p class="form-note" id="password-status" role="status"></p>
+              </form>
+            </section>
           </section>
         </div>
       </div>

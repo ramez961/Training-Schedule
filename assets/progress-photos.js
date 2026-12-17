@@ -39,13 +39,14 @@
 
   function mount(root, backend, { signal, captureDate, onList }) {
     const status = node('p', '', { class: 'photo-status', role: 'status' });
-    const list = node('ul', '', { class: 'photo-list' });
+    const list = node('ul', '', { class: 'photo-list', role: 'list' });
     const preview = node('figure', '', { class: 'photo-preview', hidden: '' });
     const image = node('img', '', { alt: '' });
     const caption = node('figcaption', '');
     const closePreview = node('button', 'Close photo', { type: 'button', class: 'photo-button' });
     preview.append(image, caption, closePreview);
     let objectUrl;
+    let openPhotoButton;
     let viewRequest = 0;
     let busy = false;
     let listRequest = 0;
@@ -57,7 +58,10 @@
       image.removeAttribute('src');
       preview.hidden = true;
     }
-    closePreview.addEventListener('click', closeImage);
+    closePreview.addEventListener('click', () => {
+      closeImage();
+      openPhotoButton?.focus();
+    });
     signal.addEventListener('abort', closeImage, { once: true });
 
     async function showImage(photo, label) {
@@ -73,6 +77,7 @@
         caption.textContent = label;
         preview.hidden = false;
         status.textContent = '';
+        closePreview.focus();
       } catch {
         if (!signal.aborted && request === viewRequest) status.textContent = 'Could not open this photo.';
       }
@@ -84,11 +89,18 @@
         const photos = await backend.list();
         if (signal.aborted || request !== listRequest) return false;
         list.replaceChildren(...photos.map(photo => {
-          const label = `${views[photo.view] || 'Photo'} · ${dateLabel(photo.captured_on)}`;
+          const angle = views[photo.view] || 'Photo';
+          const date = dateLabel(photo.captured_on);
+          const label = angle + ' · ' + date;
           const row = node('li', '');
-          const open = node('button', label, { type: 'button', class: 'photo-button' });
-          open.addEventListener('click', () => void showImage(photo, label));
-          row.append(open);
+          const info = node('div', '', { class: 'photo-entry-label' });
+          info.append(node('time', date, { datetime: photo.captured_on }), node('span', angle));
+          const open = node('button', 'View photo', { type: 'button', class: 'photo-button', 'aria-label': 'View ' + label });
+          open.addEventListener('click', () => {
+            openPhotoButton = open;
+            void showImage(photo, label);
+          });
+          row.append(info, open);
           if (captureDate) {
             const remove = node('button', 'Remove', { type: 'button', class: 'photo-button', 'aria-label': 'Remove ' + label });
             remove.addEventListener('click', async () => {
@@ -130,38 +142,105 @@
     }
 
     if (captureDate) {
-      const uploadForm = node('form', '', { class: 'photo-form' });
+      const add = node('button', 'Add photo', {
+        type: 'button', class: 'primary photo-add', 'aria-expanded': 'false', 'aria-controls': 'photo-upload'
+      });
+      const uploadForm = node('form', '', { class: 'photo-form', id: 'photo-upload', hidden: '' });
       const angle = node('select', '', { id: 'progress-photo-view', name: 'view' });
       for (const [value, label] of Object.entries(views)) angle.append(node('option', label, { value }));
-      const file = node('input', '', {
-        id: 'progress-photo-file', type: 'file', accept: 'image/*', capture: 'user', required: ''
-      });
-      const upload = node('button', 'Save and share photo', { type: 'submit', class: 'primary' });
+      const file = node('input', '', { id: 'progress-photo-file', type: 'file', accept: 'image/*' });
+      const camera = node('input', '', { id: 'progress-photo-camera', type: 'file', accept: 'image/*', capture: 'user' });
+      const draft = node('figure', '', { class: 'photo-preview', hidden: '' });
+      const draftImage = node('img', '', { alt: 'Preview of the photo you selected' });
+      draft.append(draftImage);
+      const upload = node('button', 'Save and share photo', { type: 'submit', class: 'primary', disabled: '' });
+      const cancel = node('button', 'Cancel', { type: 'button', class: 'secondary' });
+      const actions = node('div', '', { class: 'actions' });
+      actions.append(upload, cancel);
       uploadForm.append(
-        node('p', 'Take a photo or choose an image. Saving shares it with the club owner.'),
+        node('p', 'Saving shares the photo with the club owner.'),
         node('label', 'Photo angle', { for: angle.id }), angle,
-        node('label', 'Progress photo', { for: file.id }), file, upload
+        node('label', 'Take a photo', { for: camera.id }), camera,
+        node('label', 'Choose an existing photo', { for: file.id }), file, draft, actions
       );
+      let draftUrl;
+      let preparedPhoto;
+      let selection = 0;
+
+      function clearDraft() {
+        selection++;
+        if (draftUrl) URL.revokeObjectURL(draftUrl);
+        draftUrl = undefined;
+        preparedPhoto = undefined;
+        draft.hidden = upload.disabled = true;
+        draftImage.removeAttribute('src');
+      }
+
+      function closeUpload() {
+        clearDraft();
+        uploadForm.reset();
+        uploadForm.hidden = true;
+        add.hidden = false;
+        add.setAttribute('aria-expanded', 'false');
+        add.focus();
+      }
+
+      async function preparePhoto(input, otherInput) {
+        clearDraft();
+        otherInput.value = '';
+        const selected = input.files[0];
+        if (!selected) {
+          status.textContent = '';
+          return;
+        }
+        const request = selection;
+        status.textContent = 'Preparing photo preview…';
+        try {
+          const jpeg = await makeJpeg(selected);
+          if (signal.aborted || request !== selection) return;
+          draftUrl = URL.createObjectURL(jpeg);
+          draftImage.src = draftUrl;
+          preparedPhoto = jpeg;
+          draft.hidden = upload.disabled = false;
+          status.textContent = '';
+        } catch (error) {
+          if (!signal.aborted && request === selection) status.textContent = error.message;
+        }
+      }
+
+      add.addEventListener('click', () => {
+        uploadForm.hidden = false;
+        add.hidden = true;
+        add.setAttribute('aria-expanded', 'true');
+        angle.focus();
+      });
+      cancel.addEventListener('click', () => {
+        closeUpload();
+        status.textContent = '';
+      });
+      file.addEventListener('change', () => void preparePhoto(file, camera));
+      camera.addEventListener('change', () => void preparePhoto(camera, file));
+      signal.addEventListener('abort', clearDraft, { once: true });
       uploadForm.addEventListener('submit', async event => {
         event.preventDefault();
-        if (busy || !file.files[0]) return;
-        busy = upload.disabled = true;
-        status.textContent = 'Preparing photo…';
+        if (busy || !preparedPhoto) return;
+        busy = true;
+        for (const field of [file, camera, angle, upload, cancel]) field.disabled = true;
+        status.textContent = 'Uploading photo…';
         try {
-          const jpeg = await makeJpeg(file.files[0]);
+          await backend.upload(preparedPhoto, angle.value, captureDate());
           if (signal.aborted) return;
-          status.textContent = 'Uploading photo…';
-          await backend.upload(jpeg, angle.value, captureDate());
-          if (signal.aborted) return;
-          uploadForm.reset();
+          closeUpload();
           if (await refresh()) status.textContent = 'Progress photo saved.';
         } catch (error) {
           if (!signal.aborted) status.textContent = 'Could not save the photo. ' + (error?.message || 'Try again.');
         } finally {
-          busy = upload.disabled = false;
+          busy = false;
+          for (const field of [file, camera, angle, cancel]) field.disabled = false;
+          upload.disabled = !preparedPhoto;
         }
       });
-      root.append(uploadForm);
+      root.append(add, uploadForm);
     }
     root.append(status, list, preview);
     status.textContent = 'Loading photos…';

@@ -232,10 +232,19 @@
 
     $('member-count').textContent = `${formatNumber(shown.length)} of ${formatNumber(rows.length)}`;
     const body = $('member-rows');
+    const cards = $('member-cards');
+    const emptyMessage = 'No members match. Clear the search or choose another filter.';
     if (!shown.length) {
-      body.replaceChildren(h('tr', {}, h('td', { colspan: 6, class: 'empty' }, 'No members match. Clear the search or choose another filter.')));
+      body.replaceChildren(h('tr', {}, h('td', { colspan: 6, class: 'empty' }, emptyMessage)));
+      cards.replaceChildren(h('li', { class: 'panel muted' }, emptyMessage));
       return;
     }
+    cards.replaceChildren(...shown.map(r => h('li', {},
+      h('a', { class: 'member-card', href: memberUrl(r.m.id) },
+        h('div', { class: 'member-card-head' }, h('strong', {}, r.name), statusBadge(r.status)),
+        r.m.contact_email && h('span', { class: 'cell-sub' }, r.m.contact_email),
+        h('span', { class: 'member-card-program' }, r.m.program?.title || 'No program assigned'),
+        h('span', { class: 'cell-sub' }, statusLine(r.status) + ' · ' + formatNumber(r.recent) + ' workouts in 30 days')))));
     body.replaceChildren(...shown.map(r => {
       const ends = r.status.coveredUntil ? new Date(r.status.coveredUntil).toISOString() : null;
       return h('tr', {},
@@ -415,52 +424,80 @@
     const personalRecords = h('div', {}, h('p', { role: 'status' }, 'Loading personal records…'));
     const lifts = h('div', {}, h('p', { role: 'status' }, 'Loading lift progress…'));
     const programControls = h('div', {});
-    const programDetails = h('details', { class: 'panel-more', id: 'member-program', open: location.hash === '#member-program' }, h('summary', {}, 'Assign a program'), programControls);
+    const signal = photoRequest.signal;
+    const section = (id, title, ...content) => h('section', { class: 'panel-section', 'aria-labelledby': id },
+      h('h3', { id }, title), ...content);
+    const tabs = [
+      {
+        key: 'training', label: 'Training',
+        content: [
+          h('dl', { class: 'facts' },
+            h('div', {}, h('dt', {}, 'Program'), h('dd', {}, m.program?.title || 'None assigned')),
+            h('div', {}, h('dt', {}, 'Workouts, 30 days'), h('dd', {}, formatNumber(recent))),
+            h('div', {}, h('dt', {}, 'Last workout'), h('dd', {}, memberWorkouts[0] ? formatDate(memberWorkouts[0].completed_at) : 'None in 6 months'))),
+          section('member-program', 'Assign a program', programControls),
+          section('member-lifts-title', 'Lift progress', lifts),
+          section('member-records-title', 'Personal records', personalRecords)
+        ],
+        load: () => {
+          void window.FormCoaching.programForm(programControls, B, {
+            memberId: m.id, currentDays: m.preferredWeekdays ?? m.program?.weekdays, today: m.program?.today || localDay(),
+            signal, onSaved: async message => {
+              await load();
+              if (!signal.aborted || state.openMember === m.id) toast(message);
+            }
+          });
+          void window.FormCoaching.renderTrainingProgress(lifts, B, m.id, signal);
+          void window.FormCoaching.renderPersonalRecords(personalRecords, B, m.id, signal);
+        }
+      },
+      {
+        key: 'photos', label: 'Progress photos',
+        content: [section('member-photos-title', 'Progress photos', gallery)],
+        load: () => window.FormProgressPhotos.mount(gallery, B.photos(m.id), { signal })
+      },
+      {
+        key: 'membership', label: 'Membership',
+        content: [section('renew-title', 'Renew membership', renewForm), extendBlock, statusBlock,
+          section('history-title', 'Membership history', history)]
+      },
+      {
+        key: 'profile', label: 'Profile',
+        content: [
+          h('dl', { class: 'facts' },
+            h('div', {}, h('dt', {}, 'Email'), h('dd', {}, m.contact_email || '—')),
+            h('div', {}, h('dt', {}, 'Phone'), h('dd', {}, m.phone || '—')),
+            h('div', {}, h('dt', {}, 'Member since'), h('dd', {}, formatDate(m.created_at)))),
+          section('member-context-title', 'Profile details', context),
+          h('p', { class: 'form-note' }, 'Member UID ', h('code', {}, m.id))
+        ],
+        load: () => void renderMemberContext(context, m, signal)
+      }
+    ].map(tab => ({
+      ...tab,
+      link: h('a', { href: '#member-' + tab.key }, tab.label),
+      panel: h('div', { class: 'member-tab-content' }, ...tab.content)
+    }));
     $('member-panel').replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h1', { id: 'member-title' }, fullName(m)),
           h('p', { class: 'panel-meta' }, statusBadge(status), ' ', statusLine(status)))),
-      h('dl', { class: 'facts' },
-        h('div', {}, h('dt', {}, 'Email'), h('dd', {}, m.contact_email || '—')),
-        h('div', {}, h('dt', {}, 'Phone'), h('dd', {}, m.phone || '—')),
-        h('div', {}, h('dt', {}, 'Member since'), h('dd', {}, formatDate(m.created_at))),
-        h('div', {}, h('dt', {}, 'Program'), h('dd', {}, m.program?.title || 'None assigned')),
-        h('div', {}, h('dt', {}, 'Workouts, 30 days'), h('dd', {}, formatNumber(recent))),
-        h('div', {}, h('dt', {}, 'Last workout'), h('dd', {}, memberWorkouts[0] ? `${formatDate(memberWorkouts[0].completed_at)}` : 'None in 6 months'))),
-      h('section', { class: 'panel-section', 'aria-labelledby': 'renew-title' }, h('h3', { id: 'renew-title' }, 'Renew membership'), renewForm),
-      extendBlock, statusBlock,
-      h('section', { class: 'panel-section', 'aria-labelledby': 'member-context-title' },
-        h('h3', { id: 'member-context-title' }, 'Profile details'), context),
-      h('section', { class: 'panel-section', 'aria-labelledby': 'member-lifts-title' },
-        h('h3', { id: 'member-lifts-title' }, 'Lift progress'), lifts),
-      h('section', { class: 'panel-section', 'aria-labelledby': 'member-records-title' },
-        h('h3', { id: 'member-records-title' }, 'Personal records'), personalRecords),
-      h('section', { class: 'panel-section', 'aria-labelledby': 'member-photos-title' },
-        h('h3', { id: 'member-photos-title' }, 'Progress photos'), gallery),
-      programDetails,
-      h('section', { class: 'panel-section', 'aria-labelledby': 'history-title' }, h('h3', { id: 'history-title' }, 'Membership history'), history),
-      h('p', { class: 'form-note' }, 'Member UID ', h('code', {}, m.id)));
-    window.FormProgressPhotos.mount(gallery, B.photos(m.id), { signal: photoRequest.signal });
-    const { signal } = photoRequest;
-    void renderMemberContext(context, m, signal);
-    void window.FormCoaching.renderTrainingProgress(lifts, B, m.id, signal);
-    void window.FormCoaching.renderPersonalRecords(personalRecords, B, m.id, signal);
-    function onFirstOpen(details, action) {
-      const open = () => {
-        if (!details.open) return;
-        details.removeEventListener('toggle', open);
-        action();
-      };
-      if (details.open) open();
-      else details.addEventListener('toggle', open);
-    }
-    onFirstOpen(programDetails, () => void window.FormCoaching.programForm(programControls, B, {
-      memberId: m.id, currentDays: m.preferredWeekdays ?? m.program?.weekdays, today: m.program?.today || localDay(),
-      signal, onSaved: async message => {
-        await load();
-        if (!signal.aborted || state.openMember === m.id) toast(message);
+      h('nav', { class: 'member-tabs', 'aria-label': 'Member details' }, tabs.map(tab => tab.link)),
+      ...tabs.map(tab => tab.panel));
+
+    function showTab() {
+      const active = tabs.find(tab => tab.link.hash === location.hash)
+        || (location.hash === '#renew-title' ? tabs[2] : tabs[0]);
+      for (const tab of tabs) {
+        tab.panel.hidden = tab !== active;
+        if (tab === active) tab.link.setAttribute('aria-current', 'location');
+        else tab.link.removeAttribute('aria-current');
       }
-    }));
+      active.load?.();
+      active.load = undefined;
+    }
+    window.addEventListener('hashchange', showTab, { signal });
+    showTab();
   }
 
 
@@ -468,7 +505,7 @@
   async function act(change, success) {
     if (state.saving || state.loading || !state.openMember) return;
     state.saving = true;
-    const buttons = [...$('member-panel').querySelectorAll('button')];
+    const buttons = [...$('member-panel').querySelectorAll('button:enabled')];
     buttons.forEach(button => { button.disabled = true; });
     try {
       await change();
@@ -563,8 +600,13 @@
         event.target.disabled = false;
       }
     });
-    if (await load() && state.openMember !== null && location.hash === '#renew-title') {
-      $('renew-end')?.focus();
+    if (!await load()) return;
+    if (state.openMember === null && location.hash === '#members') $('members').scrollIntoView();
+    if (state.openMember !== null && location.hash === '#renew-title') {
+      const heading = $('renew-title');
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
     }
   }
 

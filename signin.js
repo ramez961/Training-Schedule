@@ -11,7 +11,7 @@
   const memberMenuButton = memberMenu.querySelector('summary');
   const checklist = byId('member-checklist');
   const accountView = byId('my-account');
-  const accountSections = new Set(['#my-account', '#photos', '#records', '#profile', '#injury', '#security']);
+  const accountSections = new Set(['#my-account', '#photos', '#records', '#settings', '#profile', '#injury', '#security']);
   let memberSignedIn = false;
   let memberReady = false;
   let accountRequest;
@@ -36,9 +36,9 @@
   const trainingDaysStatus = byId('training-days-status');
 
   const screens = {
-    service_error: ['Member sign-in', 'The sign-in service is unavailable.'],
-    signed_out: ['Member sign-in', 'Use the email and password you set for FORM.'],
-    checking: ['Member sign-in', 'Checking your session…'],
+    service_error: ['Sign in', 'The sign-in service is unavailable.'],
+    signed_out: ['Sign in', 'Use the email and password you set for FORM.'],
+    checking: ['Sign in', 'Checking your session…'],
     renewal_required: ['Renewal required', 'Contact FORM Athletic Club to activate or renew your membership.'],
     active: ['Your training checklist', 'Loading your workouts…'],
     waiting_program: ['Waiting for your program', 'The club owner will assign your program. You can choose your training days while you wait.'],
@@ -60,7 +60,9 @@
     showMemberChecklist(false);
     byId('waiting-training-days').hidden = !waitingForProgram;
     retry.hidden = !['renewal_required', 'unavailable', 'active', 'waiting_program', 'scheduled_program'].includes(state) || !client;
-    signOut.hidden = !client || ['service_error', 'signed_out', 'checking'].includes(state);
+    retry.classList.toggle('primary', !waitingForProgram);
+    retry.classList.toggle('secondary', waitingForProgram);
+    signOut.hidden = !client || waitingForProgram || ['service_error', 'signed_out', 'checking'].includes(state);
     error.textContent = message;
     error.hidden = !message;
     document.querySelector('.card').setAttribute('aria-busy', String(state === 'checking'));
