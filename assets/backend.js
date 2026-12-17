@@ -71,29 +71,71 @@
     };
   }
 
+  function records(client) {
+    return {
+      list: member => pages(() => client.from('workout_personal_records')
+        .select('exercise_id,load,load_unit,recorded_on,exercise:exercises!workout_personal_records_exercise_id_fkey(name)')
+        .eq('member_id', member).order('exercise_id')),
+      save: ({ assignment, prescription, exercise, load, unit }) =>
+        read(client.rpc('form_save_personal_record', {
+          assignment, prescription, exercise, recorded_load: load, recorded_unit: unit
+        })),
+      remove: exercise => read(client.rpc('form_remove_personal_record', { exercise }))
+    };
+  }
+
   window.formPhotoBackend = photos;
+  window.formRecordBackend = records;
   if (document.body.hasAttribute('data-member-signin')) return;
 
-  function ownerBackend() {
-    let client;
-    function connection() {
-      if (!client) {
-        const key = window.formSupabasePublishableKey;
-        if (!window.supabase?.createClient || !key) throw new Error('Could not load the sign-in service.');
-        client = window.supabase.createClient(projectUrl, key, {
-          auth: { storage: sessionStorage, storageKey: 'form:auth', detectSessionInUrl: false }
-        });
-      }
-      return client;
+  let client;
+  function connection() {
+    if (!client) {
+      const key = window.formSupabasePublishableKey;
+      if (!window.supabase?.createClient || !key) throw new Error('Could not load the sign-in service.');
+      client = window.supabase.createClient(projectUrl, key, {
+        auth: { storage: sessionStorage, storageKey: 'form:auth', detectSessionInUrl: false }
+      });
     }
+    return client;
+  }
 
-    const rpc = (name, args) => read(connection().rpc(name, args));
+  const rpc = (name, args) => read(connection().rpc(name, args));
+  const signOut = () => read(connection().auth.signOut({ scope: 'local' }));
+
+  async function sessionRole() {
+    const { session } = await read(connection().auth.getSession());
+    return session ? rpc('form_access_state') : 'signed_out';
+  }
+
+  function listTrainingProgress(memberId, sinceDay) {
+    return pages(() => connection().from('workout_sessions')
+      .select('id,scheduled_on,prescription_snapshot,sets:workout_sets(prescription_id,checked,load,load_unit)')
+      .eq('member_id', memberId).neq('state', 'voided').gte('scheduled_on', sinceDay)
+      .order('scheduled_on', { ascending: false }).order('id'));
+  }
+
+  const training = {
+    listTrainingProgress,
+    listPersonalRecords: memberId => records(connection()).list(memberId),
+    listPrograms: memberId => pages(() => connection().rpc('form_list_coaching_programs', { target_member: memberId }).order('title').order('id')),
+    assignProgram: ({ memberId, programId, startDay, weekdays }) => rpc('form_assign_coaching_program', {
+      target_member: memberId, target_program: programId, start_day: startDay, weekdays
+    }),
+    photos: memberId => photos(connection(), memberId),
+    signOut
+  };
+
+  const trainer = {
+    ...training,
+    requireTrainer: async () => (await sessionRole()) === 'trainer',
+    listMembers: () => pages(() => connection().rpc('form_list_coaching_members').order('last_name').order('first_name').order('id'))
+  };
+
+  function ownerBackend() {
     return {
-      async requireOwner() {
-        const data = await read(connection().auth.getSession());
-        if (!data?.session) return { ok: false };
-        return { ok: (await rpc('form_access_state')) === 'owner' };
-      },
+      ...training,
+      requireOwner: async () => ({ ok: (await sessionRole()) === 'owner' }),
 
       async listMembers() {
         const db = connection();
@@ -113,12 +155,12 @@
         const earliest = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
         const latest = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
         const [profiles, roles, memberships, assignments] = await Promise.all([
-          pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,created_at').order('id')),
+          pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at').order('id')),
           pages(() => db.from('user_roles').select('id,user_id').in('role', ['owner', 'trainer']).order('id')),
           pages(() => db.from('memberships')
             .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
           pages(() => db.from('program_assignments')
-            .select('id,member_id,starts_on,ends_before,training_time_zone,program:programs!program_assignments_program_id_fkey(title)')
+            .select('id,member_id,starts_on,ends_before,training_time_zone,days:training_days(iso_weekday),program:programs!program_assignments_program_id_fkey(title)')
             .lte('starts_on', latest).or('ends_before.is.null,ends_before.gt.' + earliest)
             .order('starts_on', { ascending: false }).order('id'))
         ]);
@@ -132,7 +174,10 @@
           if (!member || member.program || !assignment.program) continue;
           const today = assignment.training_time_zone ? todayInZone(assignment.training_time_zone) : utcDay;
           if (assignment.starts_on <= today && (!assignment.ends_before || today < assignment.ends_before)) {
-            member.program = { title: assignment.program.title, starts_on: assignment.starts_on };
+            member.program = {
+              title: assignment.program.title, starts_on: assignment.starts_on, today,
+              weekdays: (assignment.days || []).map(day => day.iso_weekday)
+            };
           }
         }
         return members;
@@ -143,12 +188,41 @@
           .eq('state', 'completed').gte('completed_at', sinceIso).order('id'));
       },
 
-      listTrainingProgress(memberId, sinceDay) {
-        return pages(() => connection().from('workout_sessions')
-          .select('id,scheduled_on,prescription_snapshot,sets:workout_sets(prescription_id,checked,load,load_unit)')
-          .eq('member_id', memberId).neq('state', 'voided').gte('scheduled_on', sinceDay)
-          .order('scheduled_on', { ascending: false }).order('id'));
+      async getMemberContext(memberId) {
+        const db = connection();
+        const [height, injury] = await Promise.all([
+          read(db.from('measurements').select('height_cm').eq('member_id', memberId)
+            .not('height_cm', 'is', null).order('measured_on', { ascending: false })
+            .order('created_at', { ascending: false }).limit(1).maybeSingle()),
+          read(db.from('health_assessments').select('current_injuries,created_at').eq('member_id', memberId)
+            .order('created_at', { ascending: false }).order('id').limit(1).maybeSingle())
+        ]);
+        return { height, injury };
       },
+
+      async listTrainerAccess(memberId) {
+        const db = connection();
+        const [roles, grants] = await Promise.all([
+          pages(() => db.from('user_roles').select('id,user_id').eq('role', 'trainer').order('id')),
+          pages(() => db.from('trainer_assignments')
+            .select('id,trainer_id,can_view_training,can_view_photos,can_assign_program')
+            .eq('member_id', memberId).is('revoked_at', null).order('id'))
+        ]);
+        const grantsByTrainer = new Map(grants.map(grant => [grant.trainer_id, grant]));
+        const records = [];
+        for (let from = 0; from < roles.length; from += 100) {
+          const ids = roles.slice(from, from + 100).map(role => role.user_id);
+          records.push(...await read(db.from('profiles').select('id,first_name,last_name,contact_email').in('id', ids)));
+        }
+        return records.map(profile => ({ ...profile, grant: grantsByTrainer.get(profile.id) }));
+      },
+
+      saveCoachingAccess: ({ trainerId, memberId, enabled, viewPhotos, assignProgram }) =>
+        rpc('form_save_coaching_access', {
+          trainer: trainerId, member: memberId, enabled, view_photos: viewPhotos, assign_program: assignProgram
+        }),
+
+      setTrainerRole: (id, enabled) => rpc('form_set_trainer_role', { trainer: id, enabled }),
 
       recordMembership({ memberId, endAt, amount, currency, paidOn, method }) {
         return rpc('form_record_membership', {
@@ -163,10 +237,7 @@
 
       setMembershipStatus({ periodId, status, reason }) {
         return rpc('form_set_membership_status', { period: periodId, new_status: status, reason });
-      },
-
-      photos: memberId => photos(connection(), memberId),
-      signOut: () => read(connection().auth.signOut({ scope: 'local' }))
+      }
     };
   }
 
@@ -175,156 +246,57 @@
     return;
   }
 
-  const DAY = 86400000;
-  const now = () => new Date();
-  const iso = date => new Date(date).toISOString();
-  const dayKey = date => {
-    const d = new Date(date);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const clone = value => JSON.parse(JSON.stringify(value));
-  const wait = (ms = 250) => new Promise(resolve => setTimeout(resolve, ms));
-  const params = new URLSearchParams(location.search);
+  if (document.body.hasAttribute('data-trainer-dashboard')) {
+    window.FormBackend = { mode: 'live', trainer };
+    return;
+  }
 
-  // ---- Sample data (deterministic, relative to today) -------------------
-  function seeded(seed) {
-    return () => {
-      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  function memberAccount() {
+    const client = connection;
+    return {
+      async getAccount() {
+        const { session } = await read(client().auth.getSession());
+        if (!session) return null;
+        const state = await rpc('form_access_state');
+        if (!['active', 'renewal_required'].includes(state)) return { state };
+        if (state !== 'active') return { state, email: session.user.email };
+        const member = session.user.id;
+        const [profile, height] = await Promise.all([
+          read(client().from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex').eq('id', member).single()),
+          read(client().from('measurements').select('height_cm,measured_on').eq('member_id', member)
+            .not('height_cm', 'is', null).order('measured_on', { ascending: false })
+            .order('created_at', { ascending: false }).limit(1).maybeSingle())
+        ]);
+        return { state, email: session.user.email, profile, height };
+      },
+      saveProfile: (member, fields) => read(client().from('profiles').update(fields).eq('id', member)
+        .select('id,first_name,last_name,contact_email,phone,birth_date,sex').single()),
+      saveHeight: (member, height, measuredOn) => read(client().from('measurements')
+        .insert({ member_id: member, height_cm: height, measured_on: measuredOn })),
+      async getInjurySettings() {
+        const [notices, prior] = await Promise.all([rpc('form_assessment_notice'), rpc('form_my_latest_injury_note')]);
+        return { notice: notices[0], latest: prior[0] };
+      },
+      saveInjury: (version, text) => rpc('form_submit_health_assessment', {
+        notice_version: version, acknowledged: true, answers: { current_injuries: text }
+      }),
+      records: () => records(client()),
+      changePassword: password => read(client().auth.updateUser({ password })),
+      signOut
     };
   }
-  const rand = seeded(20261215);
-  const pick = list => list[Math.floor(rand() * list.length)];
-  const FIRST = ['Lina', 'Omar', 'Maya', 'Karim', 'Sara', 'Jad', 'Rita', 'Tarek', 'Nour', 'Hadi', 'Yara', 'Ziad',
-    'Dana', 'Fadi', 'Lea', 'Rami', 'Joy', 'Elie', 'Tala', 'Sami', 'Mira', 'Nadim', 'Hiba', 'Ali', 'Rana', 'Georges',
-    'Aya', 'Wael', 'Christa', 'Bilal', 'Reem', 'Marc', 'Zeina', 'Khaled', 'Perla', 'Hassan'];
-  const PLANS = [
-    { days: 30, amount: 40 }, { days: 30, amount: 40 }, { days: 30, amount: 40 },
-    { days: 90, amount: 110 }, { days: 90, amount: 110 }, { days: 365, amount: 400 }
-  ];
-  const METHODS = ['Cash', 'Cash', 'Card', 'Bank transfer'];
 
-  // Unique UUID-shaped id per membership period: member number + period number.
-  const periodId = (memberIndex, n) =>
-    `10000000-0000-4000-8000-${String(memberIndex + 1).padStart(6, "0")}${String(n).padStart(6, "0")}`;
-  const members = [];
-  const workouts = [];
-  FIRST.forEach((first, index) => {
-    const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
-    const joined = now().getTime() - Math.floor(14 + rand() * 380) * DAY;
-    const member = {
-      id,
-      first_name: first,
-      last_name: `${String.fromCharCode(65 + Math.floor(rand() * 26))}.`,
-      contact_email: `member${index + 1}@example.com`,
-      phone: '',
-      created_at: iso(joined),
-      memberships: [],
-      program: index % 9 === 4 ? null : { title: 'FORM Original Program', starts_on: dayKey(joined) }
-    };
-    // A few profiles never paid, to show the "No membership" state.
-    if (index % 12 !== 7) {
-      let start = joined;
-      const keepRenewing = rand();
-      for (let guard = 0; guard < 30; guard++) {
-        const plan = pick(PLANS);
-        const end = start + plan.days * DAY;
-        member.memberships.push({
-          id: periodId(index, member.memberships.length + 1),
-          starts_at: iso(start), ends_at: iso(end), status: 'active',
-          amount_paid: plan.amount, currency: 'USD', paid_on: dayKey(start), payment_method: pick(METHODS)
-        });
-        if (end > now().getTime() || rand() > keepRenewing + 0.1) break;
-        start = end;
-      }
-    }
-    // Completed workouts on days the member had access.
-    const habit = 0.12 + rand() * 0.5;
-    for (let back = 120; back >= 0; back--) {
-      const day = now().getTime() - back * DAY;
-      const covered = member.memberships.some(p => Date.parse(p.starts_at) <= day && Date.parse(p.ends_at) > day);
-      if (!covered || rand() > habit) continue;
-      const at = new Date(day);
-      at.setHours(6 + Math.floor(rand() * 15), Math.floor(rand() * 60), 0, 0);
-      if (at > now()) continue;
-      workouts.push({ member_id: id, workout_number: 1 + Math.floor(rand() * 5), completed_at: iso(at) });
-    }
-    members.push(member);
-  });
+  if (document.body.hasAttribute('data-member-account')) {
+    window.FormBackend = { mode: 'live', account: memberAccount() };
+    return;
+  }
 
-  const self = {
-    email: 'you@example.com',
-    role: params.get('role') === 'owner' ? 'owner' : 'member',
-    mfa_enabled: params.get('role') === 'owner',
-    profile: {
-      id: members[0].id, first_name: members[0].first_name, last_name: 'Sample', contact_email: 'you@example.com',
-      phone: '', birth_date: null, sex: null
-    },
-    preferences: { weight_unit: 'kg' }
-  };
+  // Password recovery has its own preview until the Auth redirect is configured.
+  const params = new URLSearchParams(location.search);
+  const wait = () => new Promise(resolve => setTimeout(resolve, 250));
 
   window.FormBackend = {
     mode: 'preview',
-
-    account: {
-      // Live: client.auth.getUser() (email, factors), client.rpc('form_access_state') (role),
-      //   client.from('profiles').select('*').eq('id', user.id).single(),
-      //   client.from('memberships').select(...).eq('member_id', user.id).
-      //   Note: memberships RLS currently lets only the owner read them. A member
-      //   reading their own periods needs a new policy (owner decision).
-      async getAccount() {
-        await wait();
-        const mine = members[0];
-        return clone({ ...self, memberships: mine.memberships });
-      },
-
-      // Live: client.from('profiles').update({ first_name, last_name, birth_date, sex, contact_email, phone })
-      //   .eq('id', user.id). These six columns are the ones members may update.
-      async updateProfile(fields) {
-        await wait();
-        Object.assign(self.profile, fields);
-        return clone(self.profile);
-      },
-
-      // Live: client.auth.updateUser({ password }). Supabase may require a recent sign-in
-      //   (reauthentication); surface its error message if so.
-      async changePassword({ newPassword }) {
-        await wait();
-        if (newPassword.length < 8) throw new Error('Use at least 8 characters.');
-      },
-
-      // Live: no column exists yet. Options: a preferences column on profiles, or keep
-      //   it per device. Owner decision; preview keeps it in memory.
-      async savePreferences(preferences) {
-        await wait();
-        Object.assign(self.preferences, preferences);
-        return clone(self.preferences);
-      },
-
-      // Live: client.auth.signOut({ scope: 'global' })
-      async signOutEverywhere() { await wait(); },
-
-      // Live: client.auth.signOut({ scope: 'local' })
-      async signOut() { await wait(80); },
-
-      // Live: gather the member's own rows (profiles, workout_sessions with workout_sets,
-      //   measurements, nutrition_logs, water_logs) and return them as one object.
-      async exportMyData() {
-        await wait();
-        return { exported_at: iso(now()), account: clone(self), workouts: clone(workouts.filter(w => w.member_id === members[0].id)) };
-      },
-
-      // Live: nothing exists yet. Needs an owner decision: a deletion_requests table,
-      //   an email to the club, or a Supabase Edge Function. Preview only records it.
-      async requestDeletion({ reason }) {
-        await wait();
-        self.deletion_requested_at = iso(now());
-        self.deletion_reason = reason || '';
-      }
-    },
-
     auth: {
       // Live: client.auth.resetPasswordForEmail(email, { redirectTo: <site>/reset-password.html })
       async requestPasswordReset(email) {

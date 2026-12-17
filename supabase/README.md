@@ -11,6 +11,9 @@ Review the migrations in filename order. Confirm the live project’s migration 
 | 05 Trainer access | Explicit grants, revocation, and a first-and-last-name lookup for assigned members. Trainers have no access to health assessments or consent records. |
 | 06 Member calendar controls | Per-assignment skip plans, undo, and checked sets |
 | 07 Member checklist | Published five-day routine, automatic standard assignment, saved exercise weights, and checklist controls |
+| 08 Private progress-photo downloads | Authenticated metadata and object reads through the same per-photo access policy |
+| 09 Staff coaching | Assigned-member trainer dashboard, explicit photo and program permissions, and atomic program changes |
+| 10 Member account records | Personal lift records and private readback of the member’s own injury note |
 
 ## Membership behavior
 
@@ -19,11 +22,17 @@ Review the migrations in filename order. Confirm the live project’s migration 
 - A free extension changes only the period's end among its business fields. The existing payment is preserved. The audit stores the old and new values, the acting owner, and the optional note. A conflicting future membership period blocks the extension.
 - Expiration comes from the database's current time. The app can call the minimal access-state function while signed in to show the renewal screen. Membership rules also apply to direct API and photo requests.
 
+## Coaching and account rollout
+
+- Apply the staff coaching and account records migrations before deploying the corresponding pages. The owner enables the trainer role and grants training access member by member. Photo viewing and program assignment are separate options.
+- A program change starts on the selected date and preserves previous workout sessions and schedule adjustments. The standard five-day routine stays the automatic default for members without an assignment.
+- Verify the trainer roster with an assigned and an unassigned account, and test the member profile and PR against another member’s session.
+
 ## Review before deployment
 
 - Check the project's database and Storage against an empty test project before enabling real accounts. Confirm that the Storage operation-aware helpers are present and retain the explicit anonymous and authenticated grants in these drafts.
 - Create the first owner through a trusted administrative bootstrap after the schema review. The drafts contain no owner account, credentials, or project identifier. Verify the owner's sign-in and MFA before enabling member access. Disable public sign-up if using invitation-only onboarding.
-- Approve the member-facing assessment notice and provision its version in a follow-up migration. Assessment submission is deliberately disabled until that notice is available.
+- Approve the member-facing assessment notice and provision its version in a follow-up migration. The account page enables injury submissions only when the approved notice is returned. Injury notes remain visible only to the member and the owner.
 - Upload photos using a registered path and the member's authenticated session. To remove a photo, withdraw it first, then remove the object through the Storage API. Retry object deletion if the second step fails. The bucket limits image type and size. The upload flow still needs image validation and location metadata removal before using member photos.
 - Apply pending calendar and checklist migrations before deploying the signed-in checklist. The checklist migration also seeds the published five-day routine. An active member without a current program receives that routine until a coach assignment starts.
 - Test skip and undo as one member, then sign in as a different member and check that their calendar, checks, and weights are independent.

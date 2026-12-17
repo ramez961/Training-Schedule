@@ -5,4 +5,3 @@
 #mfa-qr { display: block; margin-bottom: 12px; }
 #mfa-secret { display: block; overflow-wrap: anywhere; color: var(--ink); }
 #activation-result { margin: 8px 0 0; color: var(--green); }
-#assign-member-program { margin: 14px 0; }

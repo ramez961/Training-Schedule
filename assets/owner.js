@@ -267,38 +267,26 @@
     if (focus === 'renew') dialog.querySelector('#renew-end')?.focus();
   }
 
-  async function renderTrainingProgress(root, memberId, signal) {
+  async function renderMemberContext(root, member, signal) {
+    const fields = [];
+    if (member.birth_date) {
+      const today = localDay();
+      const years = Number(today.slice(0, 4)) - Number(member.birth_date.slice(0, 4)) -
+        (today.slice(5) < member.birth_date.slice(5) ? 1 : 0);
+      if (years >= 0) fields.push(h('div', {}, h('dt', {}, 'Age'), h('dd', {}, String(years))));
+    }
+    if (member.sex) fields.push(h('div', {}, h('dt', {}, 'Sex'), h('dd', {}, member.sex)));
     try {
-      const sessions = await B.listTrainingProgress(memberId, localDay(dateOffset(new Date(), -190)));
+      const { height, injury } = await B.getMemberContext(member.id);
       if (signal.aborted) return;
-      const best = new Map();
-      for (const session of sessions) {
-        const exercises = new Map((session.prescription_snapshot?.exercises || [])
-          .map(exercise => [exercise.prescription_id, exercise]));
-        for (const set of session.sets || []) {
-          const exercise = exercises.get(set.prescription_id);
-          const load = Number(set.load);
-          if (!set.checked || !exercise?.name || load <= 0 || !['kg', 'lb'].includes(set.load_unit)) continue;
-          const kg = set.load_unit === 'lb' ? load * 0.45359237 : load;
-          const key = exercise.exercise_id || exercise.name;
-          if (kg > (best.get(key)?.kg ?? 0)) best.set(key, {
-            name: exercise.name, load, kg, unit: set.load_unit, date: session.scheduled_on
-          });
-        }
-      }
-      if (!best.size) {
-        root.textContent = 'No weights recorded in checked sets in the last 190 days.';
-        return;
-      }
-      const rows = [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
-      root.replaceChildren(h('table', { class: 'mini-table' },
-        h('thead', {}, h('tr', {}, ['Exercise', 'Heaviest weight', 'Date'].map(label => h('th', { scope: 'col' }, label)))),
-        h('tbody', {}, rows.map(row => h('tr', {},
-          h('td', {}, row.name), h('td', {}, formatNumber(row.load) + ' ' + row.unit),
-          h('td', {}, formatShortDate(row.date + 'T12:00:00')))))
-      ));
+      if (height) fields.push(h('div', {}, h('dt', {}, 'Height'), h('dd', {}, height.height_cm + ' cm')));
+      const injuryNote = injury?.current_injuries?.trim();
+      root.replaceChildren(fields.length ? h('dl', { class: 'facts' }, fields) : null,
+        injuryNote ? h('div', {}, h('h4', {}, 'Member’s injury note'), h('p', {}, injuryNote),
+          h('p', { class: 'form-note' }, 'Updated ' + formatDate(injury.created_at))) : null);
+      if (!fields.length && !injuryNote) root.textContent = 'No profile details recorded yet.';
     } catch {
-      if (!signal.aborted) root.textContent = 'Could not load weights. Close and reopen the member details to try again.';
+      if (!signal.aborted) root.textContent = 'Could not load profile details.';
     }
   }
 
@@ -408,9 +396,13 @@
     photoRequest?.abort();
     photoRequest = new AbortController();
     const gallery = h('div', { class: 'progress-photo-gallery' });
+    const context = h('div', {}, h('p', { role: 'status' }, 'Loading profile details…'));
+    const personalRecords = h('div', {}, h('p', { role: 'status' }, 'Loading personal records…'));
     const lifts = h('div', {}, h('p', { role: 'status' }, 'Loading lift progress…'));
-    const programLink = h('a', { class: 'secondary small', href: 'signin.html#assign-member-program' }, 'Assign a program');
-    programLink.addEventListener('click', () => sessionStorage.setItem('form:owner-program-member', m.id));
+    const programControls = h('div', {});
+    const programDetails = h('details', { class: 'panel-more' }, h('summary', {}, 'Assign a program'), programControls);
+    const trainerControls = h('div', {});
+    const trainerDetails = h('details', { class: 'panel-more' }, h('summary', {}, 'Trainer access'), trainerControls);
     $('member-panel').replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h2', { id: 'member-title' }, fullName(m)),
@@ -426,14 +418,101 @@
         h('div', {}, h('dt', {}, 'Last workout'), h('dd', {}, memberWorkouts[0] ? `${formatDate(memberWorkouts[0].completed_at)}` : 'None in 6 months'))),
       h('section', { class: 'panel-section', 'aria-labelledby': 'renew-title' }, h('h3', { id: 'renew-title' }, 'Renew membership'), renewForm),
       extendBlock, statusBlock,
+      h('section', { class: 'panel-section', 'aria-labelledby': 'member-context-title' },
+        h('h3', { id: 'member-context-title' }, 'Profile details'), context),
       h('section', { class: 'panel-section', 'aria-labelledby': 'member-lifts-title' },
         h('h3', { id: 'member-lifts-title' }, 'Lift progress'), lifts),
+      h('section', { class: 'panel-section', 'aria-labelledby': 'member-records-title' },
+        h('h3', { id: 'member-records-title' }, 'Personal records'), personalRecords),
       h('section', { class: 'panel-section', 'aria-labelledby': 'member-photos-title' },
-        h('h3', { id: 'member-photos-title' }, 'Progress photos'), gallery, programLink),
+        h('h3', { id: 'member-photos-title' }, 'Progress photos'), gallery),
+      programDetails, trainerDetails,
       h('section', { class: 'panel-section', 'aria-labelledby': 'history-title' }, h('h3', { id: 'history-title' }, 'Membership history'), history),
       h('p', { class: 'form-note' }, 'Member UID ', h('code', {}, m.id)));
     window.FormProgressPhotos.mount(gallery, B.photos(m.id), { signal: photoRequest.signal });
-    void renderTrainingProgress(lifts, m.id, photoRequest.signal);
+    const { signal } = photoRequest;
+    void renderMemberContext(context, m, signal);
+    void window.FormCoaching.renderTrainingProgress(lifts, B, m.id, signal);
+    void window.FormCoaching.renderPersonalRecords(personalRecords, B, m.id, signal);
+    function onFirstOpen(details, action) {
+      const open = () => {
+        if (!details.open) return;
+        details.removeEventListener('toggle', open);
+        action();
+      };
+      details.addEventListener('toggle', open);
+    }
+    onFirstOpen(programDetails, () => void window.FormCoaching.programForm(programControls, B, {
+      memberId: m.id, currentDays: m.program?.weekdays, today: m.program?.today || localDay(),
+      signal, onSaved: async message => {
+        if (await load() && state.openMember === m.id) renderMemberPanel();
+        if (!signal.aborted || state.openMember === m.id) toast(message);
+      }
+    }));
+    onFirstOpen(trainerDetails, () => void renderTrainerAccess(trainerControls, m.id, signal));
+  }
+
+
+  async function renderTrainerAccess(root, memberId, signal) {
+    const status = h('p', { role: 'status', class: 'form-note' }, 'Loading trainer access…');
+    root.replaceChildren(status);
+    try {
+      const trainers = await B.listTrainerAccess(memberId);
+      if (signal.aborted) return;
+      if (!trainers.length) {
+        status.textContent = 'Register a trainer account from the dashboard before granting access.';
+        return;
+      }
+      const choice = h('select', { id: 'coach-trainer', required: true },
+        trainers.map(trainer => h('option', { value: trainer.id },
+          [trainer.first_name, trainer.last_name].filter(Boolean).join(' ') || trainer.contact_email || trainer.id)));
+      const enabled = h('input', { type: 'checkbox' });
+      const photos = h('input', { type: 'checkbox' });
+      const programs = h('input', { type: 'checkbox' });
+      const save = h('button', { type: 'submit', class: 'primary' }, 'Save trainer access');
+      const form = h('form', { class: 'panel-form' },
+        h('label', { for: choice.id }, 'Trainer'), choice,
+        h('div', { class: 'coaching-weekdays' },
+          h('label', {}, enabled, 'View workouts and lift progress'),
+          h('label', {}, photos, 'View progress photos'),
+          h('label', {}, programs, 'Assign programs')),
+        save, status);
+      function sync() {
+        const grant = trainers.find(trainer => trainer.id === choice.value)?.grant;
+        enabled.checked = Boolean(grant?.can_view_training);
+        photos.checked = Boolean(grant?.can_view_photos);
+        programs.checked = Boolean(grant?.can_assign_program);
+        photos.disabled = programs.disabled = !enabled.checked;
+        status.textContent = '';
+      }
+      choice.addEventListener('change', sync);
+      enabled.addEventListener('change', () => {
+        photos.disabled = programs.disabled = !enabled.checked;
+      });
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        save.disabled = true;
+        const trainer = trainers.find(record => record.id === choice.value);
+        try {
+          await B.saveCoachingAccess({
+            trainerId: trainer.id, memberId, enabled: enabled.checked,
+            viewPhotos: enabled.checked && photos.checked, assignProgram: enabled.checked && programs.checked
+          });
+          if (signal.aborted) return;
+          trainer.grant = {can_view_training: enabled.checked, can_view_photos: enabled.checked && photos.checked,
+            can_assign_program: enabled.checked && programs.checked};
+          status.textContent = 'Trainer access saved.';
+        } catch (error) {
+          if (!signal.aborted) status.textContent = window.FormCoaching.errorMessage(error);
+        } finally {
+          save.disabled = false;
+        }
+      });
+      sync();
+      root.replaceChildren(form);
+    } catch (error) {
+      if (!signal.aborted) status.textContent = window.FormCoaching.errorMessage(error);
+    }
   }
 
   // Runs a change, reloads the data, and keeps the panel open on the same member.
@@ -515,6 +594,24 @@
     $('refresh').addEventListener('click', () => { if (!state.saving) void load(); });
     $('revenue-currency').addEventListener('change', event => { state.currency = event.target.value; renderCharts(); });
     $('retry').addEventListener('click', () => void load());
+    $('register-trainer').addEventListener('submit', async event => {
+      event.preventDefault();
+      const field = $('trainer-id');
+      const status = $('trainer-role-status');
+      const enable = $('trainer-role').value === 'enable';
+      const submit = event.currentTarget.querySelector('button');
+      if (!enable && !confirm('Remove this trainer role and revoke their member assignments?')) return;
+      submit.disabled = true;
+      try {
+        await B.setTrainerRole(field.value.trim(), enable);
+        status.textContent = enable ? 'Trainer role enabled. Open a member to grant access.' : 'Trainer role and assignments revoked.';
+        await load();
+      } catch (error) {
+        status.textContent = window.FormCoaching.errorMessage(error);
+      } finally {
+        submit.disabled = false;
+      }
+    });
     $('member-search').addEventListener('input', event => { state.query = event.target.value; renderMembers(); });
     $('member-sort').addEventListener('change', event => { state.sort = event.target.value; renderMembers(); });
     $('member-dialog').addEventListener('close', () => {

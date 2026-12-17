@@ -19,7 +19,6 @@
   const device = byId('mfa-device');
   const code = byId('mfa-code');
   const activation = byId('activate-membership');
-  const assignProgram = byId('assign-member-program');
   const activationResult = byId('activation-result');
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let pendingFactor;
@@ -36,7 +35,7 @@
     active: ['Your training checklist', 'Loading your workouts…'],
     owner: ['Activate membership', 'Record an in-person payment and set the last day of access. An early renewal starts when the current period ends.'],
     owner_mfa_required: ['Two-step verification', 'Use an authenticator app to verify your owner login.'],
-    trainer: ['Trainer signed in', 'The trainer area is coming soon.'],
+    trainer: ['Trainer signed in', 'View the members assigned to you.'],
     unavailable: ['Access check unavailable', 'Check again to see your membership status.']
   };
 
@@ -45,14 +44,10 @@
     byId('title').textContent = title;
     byId('description').textContent = description;
     form.hidden = state !== 'signed_out';
+    byId('trainer-link').hidden = state !== 'trainer';
     ownerMfa.hidden = state !== 'owner_mfa_required';
     if (ownerMfa.hidden) clearMfa();
-    activation.hidden = assignProgram.hidden = state !== 'owner';
-    if (assignProgram.hidden) {
-      assignProgram.open = false;
-      byId('assign-program-form').reset();
-      byId('assignment-result').hidden = true;
-    }
+    activation.hidden = state !== 'owner';
     if (activation.hidden) {
       activation.reset();
       activationResult.textContent = '';
@@ -80,7 +75,6 @@
       show(data);
       if (data === 'owner_mfa_required') await loadMfa();
       if (data === 'active') await loadMemberProgram();
-      if (data === 'owner') openRequestedProgramForm();
     } catch {
       show('unavailable', 'FORM could not verify access. Try again or sign out.');
     }
@@ -102,6 +96,7 @@
     checklist.hidden = !visible;
     memberSignOut.hidden = !visible;
     memberPhotos.hidden = !visible;
+    byId('member-account').hidden = !visible;
     if (!visible) photoAccess = undefined;
     document.querySelector('.skip-link').hash = visible ? 'member-checklist' : 'main';
     if (!visible) checklist.replaceChildren();
@@ -123,10 +118,10 @@
       const latest = assignmentDay(new Date(now.getTime() + dayMs), 'UTC');
       const findCurrent = async () => {
         const { data, error: failure } = await client.from('program_assignments')
-          .select(`id, program_id, starts_on, ends_before, training_time_zone, days:training_days(iso_weekday),
+          .select(`id, program_id, starts_on, ends_before, training_time_zone, is_standard_fallback, days:training_days(iso_weekday),
             program:programs(title, notes, workouts:program_exercises(
               id, workout_number, position, workout_title, warmup, sets, reps_min, reps_max,
-              notes, exercise:exercises!program_exercises_exercise_id_fkey(name, demo_reference)
+              notes, exercise:exercises!program_exercises_exercise_id_fkey(id, name, demo_reference)
             ))`)
           .eq('member_id', memberId)
           .lte('starts_on', latest)
@@ -142,7 +137,8 @@
       let assignment = await findCurrent();
       if (signal.aborted) return;
       const standardNeedsDays = assignment?.program?.title === 'FORM Original Five-Day Program'
-        && assignment.days.map(day => day.iso_weekday).sort().join(',') !== '1,2,4,5,6';
+        && (!assignment.days.length || (assignment.is_standard_fallback
+          && assignment.days.map(day => day.iso_weekday).sort().join(',') !== '1,2,4,5,6'));
       if (!assignment || standardNeedsDays) {
         const { error: failure } = await client.rpc('form_ensure_standard_assignment').abortSignal(signal);
         if (failure) throw failure;
@@ -163,16 +159,6 @@
       byId('description').textContent = 'Your workout could not be loaded.';
       setError('Try again to load your training checklist.');
     }
-  }
-
-  function openRequestedProgramForm() {
-    const member = sessionStorage.getItem('form:owner-program-member');
-    if (!member) return;
-    sessionStorage.removeItem('form:owner-program-member');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(member)) return;
-    byId('program-member-id').value = member;
-    assignProgram.open = true;
-    byId('program-choice').focus();
   }
 
   memberPhotos.addEventListener('click', () => {
@@ -333,67 +319,6 @@
       }
     } catch {
       setError('Could not confirm the payment was recorded. Check Memberships before retrying.');
-    } finally {
-      button.disabled = signOut.disabled = false;
-    }
-  });
-
-  async function loadPublishedPrograms() {
-    const choice = byId('program-choice');
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Choose a program';
-    choice.replaceChildren(placeholder);
-    const { data, error: failure } = await client.from('programs')
-      .select('id, title').not('published_at', 'is', null).order('title');
-    if (assignProgram.hidden) return;
-    if (failure) {
-      setError('Could not load published programs. Reopen Assign a program to try again.');
-      return;
-    }
-    for (const program of data) {
-      const option = document.createElement('option');
-      option.value = program.id;
-      option.textContent = program.title;
-      choice.append(option);
-    }
-  }
-
-  assignProgram.addEventListener('toggle', () => {
-    if (!assignProgram.open || assignProgram.hidden) return;
-    byId('program-start').value ||= localDay(new Date());
-    loadPublishedPrograms().catch(() => setError('Could not load published programs.'));
-  });
-
-  byId('assign-program-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = event.currentTarget.querySelector('button');
-    const result = byId('assignment-result');
-    if (assignProgram.hidden || button.disabled) return;
-    result.hidden = true;
-    button.disabled = signOut.disabled = true;
-    setError('');
-    try {
-      const { error: failure } = await client.from('program_assignments').insert({
-        member_id: byId('program-member-id').value.trim(),
-        program_id: byId('program-choice').value,
-        starts_on: byId('program-start').value,
-        training_time_zone: byId('program-zone').value.trim()
-      });
-      if (failure) {
-        if (failure.code === '23P01') {
-          setError('This date overlaps an existing assignment. The current program was kept.');
-        } else if (failure.code === '23503') {
-          setError('Check that the member UID belongs to a FORM profile.');
-        } else {
-          setError('Could not assign the program. Check the member, date and time zone.');
-        }
-      } else {
-        result.textContent = 'Program assigned. The member can click Check again to load it.';
-        result.hidden = false;
-      }
-    } catch {
-      setError('Could not confirm the assignment. Check program_assignments before retrying.');
     } finally {
       button.disabled = signOut.disabled = false;
     }

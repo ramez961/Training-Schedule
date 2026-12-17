@@ -1,136 +1,183 @@
-// Account page (account.html). Reads and writes through window.FormBackend.account.
 (() => {
   'use strict';
 
   const B = window.FormBackend.account;
-  const { h, formatDate, formatShortDate, formatMoney, membershipStatus, statusBadge, lastAccessDay, previewBanner, toast, confirmDialog, download } = window.FormUI;
+  const { h, localDay, formatNumber, formatDate, toast } = window.FormUI;
   const $ = id => document.getElementById(id);
-  const PROFILE_FIELDS = ['first_name', 'last_name', 'contact_email', 'phone', 'birth_date', 'sex'];
+  let account;
+  let notice;
+  let loading = false;
 
-  async function busy(button, work) {
-    button.disabled = true;
-    try { return await work(); } finally { button.disabled = false; }
-  }
-
-  function renderMembership(periods) {
-    const status = membershipStatus(periods);
-    const summary = $('membership-summary');
-    summary.replaceChildren(statusBadge(status), ' ',
-      status.coveredUntil && status.key !== 'ended'
-        ? `Your access runs until ${formatDate(lastAccessDay(new Date(status.coveredUntil).toISOString()))}.`
-        : status.key === 'ended' ? 'Your membership has ended. Renew at the club to keep training.' : 'No membership is recorded yet.');
-    const now = Date.now();
-    $('membership-rows').replaceChildren(...(periods.length
-      ? [...periods].sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at)).map(p => h('tr', {},
-        h('td', {}, `${formatShortDate(p.starts_at)} – ${formatDate(lastAccessDay(p.ends_at))}`),
-        h('td', {}, formatMoney(Number(p.amount_paid), p.currency)),
-        h('td', {}, p.status !== 'active' ? p.status[0].toUpperCase() + p.status.slice(1)
-          : Date.parse(p.ends_at) < now ? 'Ended' : Date.parse(p.starts_at) > now ? 'Upcoming' : 'Current')))
-      : [h('tr', {}, h('td', { colspan: 3, class: 'empty' }, 'No payments recorded yet.'))]));
-  }
-
-  async function start() {
-    let account;
-    try {
-      account = await B.getAccount();
-    } catch {
-      location.replace('signin.html');
+  function showAge() {
+    const birth = $('birth-date').value;
+    if (!birth || birth > localDay()) {
+      $('profile-age').textContent = '';
       return;
     }
-    previewBanner($('main-top'));
-    document.body.removeAttribute('aria-busy');
+    const [year, month, day] = birth.split('-').map(Number);
+    const today = new Date();
+    const birthdayPassed = today.getMonth() + 1 > month ||
+      (today.getMonth() + 1 === month && today.getDate() >= day);
+    $('profile-age').textContent = 'Age ' + (today.getFullYear() - year - (birthdayPassed ? 0 : 1));
+  }
 
-    $('account-email').textContent = `Signed in as ${account.email}`;
-    $('username-hint').value = account.email;
-    $('owner-link').hidden = account.role !== 'owner';
-    for (const field of PROFILE_FIELDS) {
-      const input = document.querySelector(`#profile-form [name="${field}"]`);
-      if (input) input.value = account.profile[field] ?? '';
+  function renderProfile() {
+    for (const field of $('profile-form').elements) {
+      if (field.name) {
+        const value = account.profile[field.name] ?? '';
+        if (field.name === 'sex' && value && ![...field.options].some(option => option.value === value)) {
+          field.add(new Option(value, value));
+        }
+        field.value = value;
+      }
     }
-    renderMembership(account.memberships || []);
-    $('mfa-status').textContent = account.mfa_enabled
-      ? 'On. You confirm sign-ins with your authenticator app.'
-      : account.role === 'owner'
-        ? 'Required for the owner account. You will be asked to set it up at your next sign-in.'
-        : 'Off. Members don\'t need it. The owner account always uses it.';
-    const unit = document.querySelector(`#preferences-form [value="${account.preferences?.weight_unit || 'kg'}"]`);
-    if (unit) unit.checked = true;
-    if (account.deletion_requested_at) showDeletion(account.deletion_requested_at);
+    $('birth-date').max = localDay();
+    $('height').value = account.height?.height_cm ?? '';
+    showAge();
+  }
 
-    $('profile-form').addEventListener('submit', event => {
+  async function loadInjury() {
+    const status = $('injury-status');
+    try {
+      const { latest, notice: current } = await B.getInjurySettings();
+      notice = current;
+      if (!notice) {
+        status.textContent = latest?.current_injuries ? 'Saved note: ' + latest.current_injuries + '\nThe club has not enabled updates to injury information.' : 'The club has not enabled its injury information notice yet.';
+        return;
+      }
+      $('injury-notice').textContent = notice.notice;
+      $('current-injuries').value = latest?.current_injuries || '';
+      if (latest) status.textContent = 'Last saved ' + formatDate(latest.created_at) + '.';
+      $('injury-form').hidden = false;
+    } catch {
+      status.textContent = 'Injury information is currently unavailable.';
+    }
+  }
+
+  async function loadRecords() {
+    const root = $('personal-records');
+    try {
+      const records = await B.records().list(account.profile.id);
+      root.replaceChildren(...(records.length ? [h('table', { class: 'mini-table' },
+        h('thead', {}, h('tr', {}, ['Exercise', 'PR', 'Date', ''].map(label => h('th', { scope: 'col' }, label)))),
+        h('tbody', {}, records.map(record => {
+          const label = record.exercise?.name || 'Exercise';
+          return h('tr', {}, h('td', {}, label),
+            h('td', {}, formatNumber(record.load) + ' ' + record.load_unit),
+            h('td', {}, formatDate(record.recorded_on + 'T12:00:00')),
+            h('td', {}, h('button', {
+              type: 'button', class: 'secondary small', 'aria-label': 'Remove PR for ' + label,
+              onclick: async event => {
+                if (!confirm('Remove the personal record for ' + label + '?')) return;
+                event.target.disabled = true;
+                try {
+                  await B.records().remove(record.exercise_id);
+                  await loadRecords();
+                } catch {
+                  toast('Could not remove this personal record. Try again.', 'bad');
+                  event.target.disabled = false;
+                }
+              }
+            }, 'Remove')));
+        }))
+      )] : [h('p', { class: 'muted' }, 'No personal records saved yet.')]));
+    } catch {
+      root.textContent = 'Personal records could not load.';
+    }
+  }
+
+  function bindForm(formId, statusId, action) {
+    $(formId).addEventListener('submit', async event => {
       event.preventDefault();
+      if (!account?.profile) return;
       const form = event.currentTarget;
-      const fields = Object.fromEntries(PROFILE_FIELDS.map(f => [f, form.elements[f].value.trim() || null]));
-      void busy(form.querySelector('button'), async () => {
-        try { await B.updateProfile(fields); toast('Profile saved.'); } catch (e) { toast(e.message || 'Could not save your profile.', 'bad'); }
-      });
-    });
-
-    $('password-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const next = $('new-password');
-      const confirm = $('confirm-password');
-      confirm.setCustomValidity(next.value === confirm.value ? '' : 'The passwords don\'t match.');
-      if (!form.reportValidity()) return;
-      void busy(form.querySelector('button[type=submit]'), async () => {
-        try {
-          await B.changePassword({ newPassword: next.value });
-          form.reset();
-          $('username-hint').value = account.email;
-          toast('Password changed.');
-        } catch (e) { toast(e.message || 'Could not change your password.', 'bad'); }
-      });
-    });
-    $('confirm-password').addEventListener('input', event => event.target.setCustomValidity(''));
-
-    $('preferences-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      void busy(form.querySelector('button'), async () => {
-        try { await B.savePreferences({ weight_unit: form.elements.weight_unit.value }); toast('Preferences saved.'); } catch (e) { toast(e.message || 'Could not save.', 'bad'); }
-      });
-    });
-
-    $('sign-out').addEventListener('click', event => void busy(event.currentTarget, async () => {
-      await B.signOut();
-      location.href = 'signin.html';
-    }));
-    $('sign-out-all').addEventListener('click', async event => {
-      const ok = await confirmDialog({ title: 'Sign out everywhere?', body: 'Every device signed in to your account will be signed out, including this one.', confirmLabel: 'Sign out everywhere' });
-      if (ok) await busy(event.target, async () => { await B.signOutEverywhere(); location.href = 'signin.html'; });
-    });
-
-    $('export-data').addEventListener('click', event => void busy(event.currentTarget, async () => {
+      const button = form.querySelector('button[type=submit]');
+      if (button.disabled) return;
+      button.disabled = true;
+      $(statusId).textContent = 'Saving…';
       try {
-        const data = await B.exportMyData();
-        download(`form-account-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2));
-        toast('Your data is downloading.');
-      } catch (e) { toast(e.message || 'Could not prepare your data.', 'bad'); }
-    }));
-
-    $('delete-account').addEventListener('click', async event => {
-      const reason = await confirmDialog({
-        title: 'Request account deletion?', danger: true, confirmLabel: 'Send request',
-        body: 'The club will delete your account and training history and confirm by email. Payment records the club must keep by law are kept.',
-        reasonLabel: 'Anything we should know? (required)'
-      });
-      if (!reason) return;
-      const sent = await busy(event.target, async () => {
-        try { await B.requestDeletion({ reason }); return true; } catch (e) { toast(e.message || 'Could not send the request.', 'bad'); return false; }
-      });
-      if (sent) {
-        showDeletion(new Date().toISOString());
-        toast('Deletion request sent.');
+        $(statusId).textContent = await action(form);
+      } catch (error) {
+        $(statusId).textContent = error?.message || 'Could not save. Try again.';
+      } finally {
+        button.disabled = false;
       }
     });
   }
 
-  function showDeletion(at) {
-    $('deletion-status').hidden = false;
-    $('deletion-status').textContent = `Deletion requested on ${formatDate(at)}. The club will confirm by email.`;
-    $('delete-account').disabled = true;
+  bindForm('profile-form', 'profile-status', async form => {
+    const fields = Object.fromEntries([...new FormData(form)].map(([field,value]) => [field, value.trim() || null]));
+    account.profile = await B.saveProfile(account.profile.id, fields);
+    showAge();
+    return 'Profile saved.';
+  });
+  bindForm('height-form', 'height-status', async () => {
+    const height = Number($('height').value);
+    if (height !== Number(account.height?.height_cm)) {
+      await B.saveHeight(account.profile.id, height, localDay());
+      account.height = { height_cm: height };
+    }
+    return 'Height saved.';
+  });
+  bindForm('injury-form', 'injury-status', async () => {
+    if (!notice || !$('injury-consent').checked) throw new Error('Read and acknowledge the current notice first.');
+    await B.saveInjury(notice.version, $('current-injuries').value.trim());
+    $('injury-consent').checked = false;
+    return 'Injury information saved.';
+  });
+  bindForm('password-form', 'password-status', async form => {
+    const password = $('new-password').value;
+    if (password !== $('confirm-password').value) throw new Error('The passwords do not match.');
+    try {
+      await B.changePassword(password);
+      return 'Password changed.';
+    } finally {
+      form.reset();
+    }
+  });
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    $('account-error').hidden = true;
+    try {
+      account = await B.getAccount();
+      if (!account || ['owner_mfa_required', 'signed_out'].includes(account.state)) {
+        location.replace('signin.html');
+        return;
+      }
+      if (account.state === 'owner' || account.state === 'trainer') {
+        location.replace(account.state === 'owner' ? 'owner.html' : 'trainer.html');
+        return;
+      }
+      $('account-email').textContent = account.email || '';
+      $('account-sign-out').hidden = false;
+      $('account-renewal').hidden = account.state !== 'renewal_required';
+      if (account.state !== 'active') return;
+      renderProfile();
+      $('username-hint').value = account.email || '';
+      $('account-content').hidden = false;
+      await Promise.all([loadInjury(), loadRecords()]);
+    } catch {
+      $('account-error').hidden = false;
+    } finally {
+      loading = false;
+      $('account-loading').hidden = true;
+      document.body.removeAttribute('aria-busy');
+    }
   }
 
-  void start();
+  $('birth-date').addEventListener('input', showAge);
+  $('account-retry').addEventListener('click', () => void load());
+  $('account-sign-out').addEventListener('click', async event => {
+    event.target.disabled = true;
+    try {
+      await B.signOut();
+      location.replace('signin.html');
+    } catch {
+      toast('Could not sign out. Try again.', 'bad');
+      event.target.disabled = false;
+    }
+  });
+  void load();
 })();

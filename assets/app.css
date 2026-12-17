@@ -169,3 +169,8 @@
 @media (prefers-reduced-motion: reduce) {
   .toast { transition: none; }
 }
+
+.coaching-weekdays { border: 0; padding: 0; margin: 4px 0; display: flex; gap: 8px 14px; flex-wrap: wrap; }
+.coaching-weekdays legend { font-size: 13px; font-weight: 650; margin: 0 0 5px; }
+.coaching-weekdays label { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+.coaching-weekdays input[type=checkbox] { width: auto; }

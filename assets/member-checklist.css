@@ -19,3 +19,9 @@ dialog{width:calc(100% - 30px);max-width:460px;max-height:88dvh;overflow:auto;bo
 .club-nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.club-nav .club-link{display:inline-flex;align-items:center}
 .checklist-status { color: var(--green); font-size: 13px; }
 .set:disabled { cursor: default; }
+
+.personal-record-button { margin: 10px 0 0 26px; }
+.personal-record-form { display: grid; gap: 8px; }
+.personal-record-form input, .personal-record-form select { width: 100%; border: 1px solid var(--line); padding: 8px; border-radius: 4px; }
+.checklist-account { text-decoration: none; }
+@media (max-width: 600px) { .personal-record-button { margin-left: 0; } }

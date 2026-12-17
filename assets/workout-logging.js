@@ -3,7 +3,6 @@
 
   const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const standardTitle = 'FORM Original Five-Day Program';
-  const standardDays = [1, 2, 4, 5, 6];
   const html = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const conciseDate = { day: 'numeric', month: 'short' };
@@ -15,6 +14,8 @@
     const skipDialog = byId('skipDialog');
     const resetDialog = byId('resetDialog');
     const demoDialog = byId('demoDialog');
+    const recordDialog = byId('personalRecordDialog');
+    let recordExercise;
     const standard = assignment.program.title === standardTitle;
     if (!standard) {
       root.querySelector('.intro').textContent = assignment.program.title;
@@ -34,7 +35,7 @@
     }
     const workouts = [...byNumber.entries()].sort(([a], [b]) => a - b);
     const numbers = workouts.map(([number]) => number);
-    const days = standard ? standardDays : assignment.days.map(day => day.iso_weekday).sort((a, b) => a - b);
+    const days = assignment.days.map(day => day.iso_weekday).sort((a, b) => a - b);
     const template = labels.map((_, index) => {
       const slot = days.indexOf(index + 1);
       return slot === -1 ? null : slot % workouts.length;
@@ -146,7 +147,8 @@
       if (number === null) return null;
       const entries = byNumber.get(number)?.slice().sort((a, b) => a.position - b.position);
       const exercises = session?.prescription_snapshot.exercises || entries?.map(entry => ({
-        ...entry, prescription_id: entry.id, name: entry.exercise?.name, demo_reference: entry.exercise?.demo_reference
+        ...entry, prescription_id: entry.id, exercise_id: entry.exercise?.id,
+        name: entry.exercise?.name, demo_reference: entry.exercise?.demo_reference
       }));
       const [focus, ...warmup] = (session?.prescription_snapshot.warmup || entries?.[0].warmup || '').split('\n');
       return {
@@ -187,7 +189,7 @@
       const name = html(exercise.name || 'Exercise unavailable');
       const reps = exercise.reps_min === exercise.reps_max ? exercise.reps_min : `${exercise.reps_min}–${exercise.reps_max}`;
       const per = /^Per (arm|leg|side)\.$/i.exec(exercise.notes || '');
-      return `<article class="exercise" id="exercise-${index}"><div class="exercise-info"><div class="exercise-head"><span class="num">${String(index + 1).padStart(2, '0')}</span><h3>${name}</h3></div><p class="prescription">${exercise.sets} × ${reps}${per ? ' / ' + per[1] : ''}</p>${exercise.notes && !per ? `<p>${html(exercise.notes)}</p>` : ''}<label class="weight-field" for="weight-${index}">Weight<input id="weight-${index}" type="text" maxlength="40" placeholder="e.g. 20 kg" autocomplete="off" spellcheck="false" aria-label="${name} weight" data-weight="${index}"></label><div class="sets" role="group" aria-label="${name} sets">${Array.from({ length: exercise.sets }, (_, i) => `<button type="button" class="set" aria-label="${name}, set ${i + 1}" aria-pressed="false" data-ex="${index}" data-set="${i + 1}">Set ${i + 1}</button>`).join('')}</div></div></article>`;
+      return `<article class="exercise" id="exercise-${index}"><div class="exercise-info"><div class="exercise-head"><span class="num">${String(index + 1).padStart(2, '0')}</span><h3>${name}</h3></div><p class="prescription">${exercise.sets} × ${reps}${per ? ' / ' + per[1] : ''}</p>${exercise.notes && !per ? `<p>${html(exercise.notes)}</p>` : ''}<label class="weight-field" for="weight-${index}">Weight<input id="weight-${index}" type="text" maxlength="40" placeholder="e.g. 20 kg" autocomplete="off" spellcheck="false" aria-label="${name} weight" data-weight="${index}"></label><div class="sets" role="group" aria-label="${name} sets">${Array.from({ length: exercise.sets }, (_, i) => `<button type="button" class="set" aria-label="${name}, set ${i + 1}" aria-pressed="false" data-ex="${index}" data-set="${i + 1}">Set ${i + 1}</button>`).join('')}</div>${exercise.exercise_id && byNumber.get(renderedWorkout.number)?.some(entry => entry.id === exercise.prescription_id) ? `<button type="button" class="reset personal-record-button" data-pr="${index}" aria-label="Record a PR for ${name}">Record PR</button>` : ''}</div></article>`;
     }
 
     function render() {
@@ -388,6 +390,44 @@
           render();
           byId('skipToday').focus();
         } else await chooseDate(today());
+      }
+    });
+
+    panel.addEventListener('click', event => {
+      const button = event.target.closest('[data-pr]');
+      if (!button) return;
+      recordExercise = renderedWorkout.exercises[Number(button.dataset.pr)];
+      const entered = byId('weight-' + button.dataset.pr).value.trim().match(/^(d+(?:[.,]d+)?)s*(kg|lbs?)?$/i);
+      byId('personalRecordTitle').textContent = 'Record a PR · ' + recordExercise.name;
+      byId('personalRecordLoad').value = entered ? entered[1].replace(',', '.') : '';
+      byId('personalRecordUnit').value = entered?.[2]?.toLowerCase().startsWith('lb') ? 'lb' : 'kg';
+      byId('personalRecordStatus').textContent = '';
+      recordDialog.showModal();
+    });
+    byId('cancelPersonalRecord').addEventListener('click', () => recordDialog.close());
+    byId('personalRecordForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button[type=submit]');
+      if (button.disabled || !recordExercise) return;
+      button.disabled = true;
+      const status = byId('personalRecordStatus');
+      try {
+        const saved = await window.formRecordBackend(client).save({
+          assignment: assignment.id, prescription: recordExercise.prescription_id, exercise: recordExercise.exercise_id,
+          load: Number(byId('personalRecordLoad').value), unit: byId('personalRecordUnit').value
+        });
+        if (signal.aborted) return;
+        if (!saved) {
+          status.textContent = 'Your current personal record is at least this weight.';
+          return;
+        }
+        recordDialog.close();
+        setStatus('Personal record saved for ' + recordExercise.name + '.');
+      } catch (error) {
+        if (!signal.aborted) status.textContent = error?.code === 'PGRST202' ?
+          'Personal records are waiting for the database update.' : error?.message || 'Could not save the record.';
+      } finally {
+        button.disabled = false;
       }
     });
 

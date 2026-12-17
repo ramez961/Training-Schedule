@@ -17,6 +17,7 @@
   <script src="assets/backend.js" defer></script>
   <script src="assets/progress-photos.js" defer></script>
   <script src="assets/ui.js" defer></script>
+  <script src="assets/coaching.js" defer></script>
   <script src="assets/owner.js" defer></script>
 </head>
 <body data-owner-dashboard aria-busy="true">
@@ -79,6 +80,17 @@
         <ul class="attention" id="attention"></ul>
       </section>
 
+      <details class="panel panel-wide">
+        <summary>Trainer accounts</summary>
+        <form id="register-trainer" class="panel-form">
+          <label for="trainer-id">Trainer’s account UID</label>
+          <input id="trainer-id" required autocomplete="off" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
+          <label for="trainer-role">Trainer role</label>
+          <select id="trainer-role"><option value="enable">Enable</option><option value="revoke">Revoke</option></select>
+          <button class="secondary" type="submit">Save trainer role</button>
+          <p id="trainer-role-status" class="form-note" role="status"></p>
+        </form>
+      </details>
       <section id="members" aria-labelledby="members-title">
         <div class="app-head" style="margin: 32px 0 0">
           <div>
