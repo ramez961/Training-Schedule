@@ -6,7 +6,7 @@ Last updated 2026-12-30. This replaces the 2026-12-15 version, which described p
 
 1. **Supabase is the backend and stays linked.** Member progress lives in its tables. Don't replace it with browser storage, and don't change the project URL, key loading or client setup without being asked.
 2. **`index.html`: ask before editing.** The owner's "don't touch index" rule was made when it was the original standalone checklist. It is now the member sign-in page, and the owner hasn't said whether the rule still applies. On 2026-12-30 the owner approved a menu change there: the menu links and the two buttons at the top of the checklist. Ask again for anything else. The original is in git history (`git show cbed185:index.html`).
-3. **No database or Edge Function changes without a request.** Recent work was front-end only.
+3. **Backend work is open to Codex** for the tasks in "Backend: start here". Get the owner's yes before applying anything to the live project.
 4. **No speculative fixes.** Change only what you can show is broken, and say what you couldn't verify.
 5. **Work in the real project files**, not a separate copy.
 6. The owner commits, usually as "opt". Don't commit unless asked.
@@ -17,7 +17,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 
 | File | Role |
 |---|---|
-| `index.html` + `signin.js` + `signin.css` | Sign-in, invite setup, owner two-step verification, the member checklist and My account. `form_access_state` picks the view. Owners and coaches are sent to their dashboards unless the URL has `?schedule=mine`. |
+| `index.html` + `signin.js` + `signin.css` | Sign-in, invite setup, the member checklist and My account. `form_access_state` picks the view. Owners and coaches are sent to their dashboards unless the URL has `?schedule=mine`. |
 | `owner.html` + `assets/owner.js` | Owner dashboard and member pages (`?member=<id>`): onboarding, membership, programs, photos, coach access. |
 | `coach.html` + `assets/coach.js` | Coach dashboard for assigned members. |
 | `reset-password.html` + `assets/reset-password.js` | Forgot-password request, and setting a new password from the emailed link. |
@@ -37,7 +37,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 | `assets/supabase-config.js` | Publishable key. |
 | `assets/brand.css`, `club-header.css`, `app.css` | Shared brand, header, and dashboard/account styles. |
 | `assets/member-checklist.css` | Checklist styles. |
-| `supabase/` | Migrations, the `add-member` Edge Function, and review notes in `README.md`. |
+| `supabase/` | Migrations, the `add-member` Edge Function, and review notes in `README.md`, which is out of date about owner two-step sign-in and trainers. |
 
 ## Things that are easy to break
 
@@ -45,8 +45,73 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 - **Never pass `null` to the browser's own `replaceChildren()`.** It prints the word "null". The `h()` helper skips empty values; `replaceChildren()` doesn't.
 - **Only today's sets can be ticked.** Other days get the `session-locked` class.
 - **Menus:** every page uses the same menu, for links between pages only. Staff see Dashboard, My training and Sign out; members see My training, My account and Sign out. Put actions such as New program on the page they affect, not in the menu.
-- **Version tags:** when you change a script or stylesheet, update its `?v=` tag in the pages that load it. `index.html` tags were left alone under rule 2, so returning visitors may see old files there for a short time.
+- **Version tags:** when you change a script or stylesheet, update its `?v=` tag in the pages that load it.
 - **`404.html` sends old page names to the sign-in page.** `reset-password.html` is on that list, which only matters if the file is missing.
+
+## Backend: start here
+
+The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. **The live database was not checked**, so nothing here proves what is deployed.
+
+### Before changing anything
+
+1. Compare the live migration history with `supabase/migrations/`. Git history mentions an "applied coach access migration", but the files alone can't show which migrations are live.
+2. Put each change in a **new** migration file. Don't edit a file that may already be applied.
+3. Test on a separate project or branch first. This project has real accounts and payments. Show the owner the change and get a clear yes before applying it to the live project.
+4. Never put the service role key in the site or in git. The site uses only the publishable key.
+5. Keep function names and argument names the same. The site calls them by name, so a renamed argument breaks a page. If one must change, change the site in the same piece of work.
+
+### Decision for the owner: two-step sign-in is off for the owner account
+
+`20261230104208_coach_role_scope.sql` changed `form_private.is_owner()`. Before, it needed the owner role **and** an authenticator code (`aal2`). Now it needs only the role. The same file removed `owner_mfa_required` from `form_access_state()`.
+
+- **Effect, if that migration is live:** the owner's password alone opens every member's details, payments, health notes and photos.
+- The authenticator screens in `signin.js` are still there but never appear. `supabase/README.md` still describes the old behaviour.
+- It looks deliberate, so **ask the owner before changing it**. To turn it back on, restore both checks in a new migration, and confirm the owner can enrol and sign in with an authenticator on a test project first. A mistake here locks the owner out.
+
+### How access works
+
+| Who | Rule |
+|---|---|
+| Owner | `form_private.is_owner()`: a row in `user_roles` with role `owner`. |
+| Coach | `form_private.has_coach_access(member, permission)`: role `coach`, a current row in `trainer_assignments`, and a member with an active membership. Permissions are `training`, `photos` and `assign_program`. |
+| Member | `form_private.has_active_membership(member)`: status `active`, started, not ended. Uses the database clock. |
+
+- Most tables are read through `form_private.can_access_member()` or `can_manage_own_data()`. Change access there, not table by table.
+- Role `trainer` was retired. `coach` replaced it, but the table is still called `trainer_assignments`.
+- Public functions are `security definer` with an empty `search_path`, and check access inside. Revoke the default rights on every new function, then grant `authenticated` only what it needs.
+- The `memberships` table refuses overlapping periods unless one is cancelled. End times are exclusive.
+- Owner changes to memberships, roles and coach access are written to `audit_logs`.
+- Published programs can't be edited. `programs.previous_version_id` is there for new versions.
+- Progress photos are in the private `form-progress-photos` bucket. A photo must be registered before upload, and withdrawn before its file can be deleted.
+
+### What the site calls
+
+Every database function the site calls exists in the migrations. The argument names in the calls were also compared by reading.
+
+| Used by | Functions |
+|---|---|
+| Sign-in and member pages | `form_access_state`, `form_my_program_status`, `form_save_my_training_days`, `form_ensure_staff_schedule`, `form_assessment_notice`, `form_submit_health_assessment`, `form_my_latest_injury_note` |
+| Checklist and records | `form_update_checklist_checks`, `form_save_checklist_weight`, `form_skip_workout_today`, `form_undo_workout_skip`, `form_save_personal_record`, `form_remove_personal_record` |
+| Photos | `form_register_progress_photo`, `form_withdraw_progress_photo` |
+| Owner dashboard | `form_record_membership`, `form_extend_membership`, `form_set_membership_status`, `form_correct_membership_payment`, `form_members_waiting_for_program`, `form_set_coach_role`, `form_save_coaching_access` |
+| Owner and coach | `form_list_coaching_members`, `form_list_coaching_programs`, `form_assign_coaching_program`, `form_publish_program` |
+
+The Edge Function `add-member` creates a setup link for a new member. It accepts only the owner, and only allows calls from `https://ramez961.github.io`, so it won't work from a local page or a new domain until that is changed. It returns the link to the owner and sends no email.
+
+### Work to do, in order
+
+1. **Password reset:** finish the Supabase settings in the next section.
+2. **Owner two-step sign-in:** get the owner's decision above.
+3. **Access tests** on a test project, by calling the API directly and not only through the pages:
+   - an expired member and a suspended member, each with a session that is still open
+   - a coach with an assigned member and an unassigned one, then after access is removed
+   - one member trying to read another member's profile, workouts, health notes and photos
+   - a member trying to change roles or memberships
+4. **Full member test:** add member, open the setup link, record a payment, assign a program, tick sets, reload. Then use **Correct** on the payment. That button is new and hasn't been used on live data.
+5. **Injury form:** it stays off until `form_private.current_assessment_notice()` returns approved text. The owner must supply the wording. Add it with a version in a new migration.
+6. **Body measurements:** the `measurements` table already has weight, body fat, chest, waist, hips, arms and thighs, with member read and write rules. This looks like site work only. Coaches can't see measurements.
+7. **Editing a program:** add a function that publishes a new version linked by `previous_version_id`, and decide how members on the old version move over. `form_assign_coaching_program` already ends the old assignment and keeps past workouts, but refuses a start date that clashes with existing workouts.
+8. **Later:** `equipment`, `exercise_equipment`, `nutrition_logs` and `water_logs` exist but have no pages.
 
 ## Password reset: setup still needed in Supabase
 
@@ -54,7 +119,7 @@ The page is built but has not been tested with a real email. The live settings w
 
 1. **Authentication → URL Configuration → Redirect URLs:** add `https://ramez961.github.io/Training-Schedule/reset-password.html`.
 2. **Email sending:** Supabase's built-in email service is limited and is not meant for real members. Set up custom SMTP.
-3. **Test** with one member account, and with the owner account, which also asks for an authenticator code.
+3. **Test** with one member account, and with the owner account. The page asks for an authenticator code only if the account has one set up.
 
 The link on the sign-in card is added by `signin.js`, because `index.html` was not edited.
 

@@ -4,7 +4,7 @@
 
 - [ ] Test the flow from member invitation and membership activation through program assignment, workout logging, and reload.
 - [ ] Verify that expired members lose coaching access, coaches can only see assigned members, and progress photos stay private.
-- [ ] Add password recovery for members who cannot sign in.
+- [ ] Finish password reset: the page is built; the Supabase settings and a real test are left. See `HANDOFF.md`.
 
 ## Next features
 
