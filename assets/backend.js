@@ -156,6 +156,10 @@
 
       listWaitingMembers: () => pages(() => connection().rpc('form_members_waiting_for_program').order('id')),
 
+      listPublishedPrograms: () => pages(() => connection().from('programs')
+        .select('id,title,notes,exercises:program_exercises(workout_number,workout_title,position,sets,reps_min,reps_max,exercise:exercises!program_exercises_exercise_id_fkey(name))')
+        .not('published_at', 'is', null).order('title').order('id')),
+
       async listCoaches() {
         const db = connection();
         const roles = await pages(() => db.from('user_roles').select('id,user_id').eq('role', 'coach').order('id'));
@@ -195,7 +199,7 @@
           pages(() => only(db.from('memberships')
             .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method'), 'member_id').order('id')),
           pages(() => only(db.from('program_assignments')
-            .select('id,member_id,starts_on,ends_before,training_time_zone,days:training_days(iso_weekday),program:programs!program_assignments_program_id_fkey(title)')
+            .select('id,member_id,starts_on,ends_before,training_time_zone,days:training_days(iso_weekday),program:programs!program_assignments_program_id_fkey(id,title)')
             .or('ends_before.is.null,ends_before.gt.' + earliest), 'member_id')
             .order('starts_on', { ascending: false }).order('id')),
           pages(() => only(db.from('member_training_preferences').select('member_id,weekdays'), 'member_id').order('member_id'))
@@ -219,7 +223,7 @@
           const today = assignment.training_time_zone ? todayInZone(assignment.training_time_zone) : utcDay;
           if (assignment.ends_before && today >= assignment.ends_before) continue;
           const program = {
-            title: assignment.program.title, starts_on: assignment.starts_on, today,
+            id: assignment.program.id, title: assignment.program.title, starts_on: assignment.starts_on, today,
             weekdays: (assignment.days || []).map(day => day.iso_weekday)
           };
           if (!member.program && assignment.starts_on <= today) member.program = program;

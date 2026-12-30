@@ -256,3 +256,23 @@
 .renew-warning { margin: 0 0 8px; padding: 12px 14px; border: 1px solid #f1cf86; border-radius: 4px; background: #fff4dc; color: #5c3800; font-size: 13px; }
 .correct-payment { margin-top: 6px; }
 .app-dialog .facts { margin: 12px 0 4px; }
+
+/* Owner tabs */
+.stats-more { display: none; margin: 0 0 24px; }
+.program-list { display: grid; gap: 12px; }
+.program-card summary { font-size: 15px; }
+.program-card summary .cell-sub { margin-top: 2px; font-size: 13px; font-weight: 400; }
+.program-card .program-notes { margin: 12px 0 0; font-size: 13px; white-space: pre-line; }
+.program-card h3 { margin: 18px 0 4px; font-size: 15px; }
+.program-card ul { list-style: none; margin: 0; padding: 0; }
+.program-card li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--surface-2); font-size: 13px; }
+.program-card li span:last-child { white-space: nowrap; }
+.more-link { display: block; margin-bottom: 12px; font-size: 14px; font-weight: 650; text-decoration: none; }
+.more-link:hover { border-color: var(--green); }
+.attention .secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 600px) {
+  #home .stats { margin-bottom: 12px; }
+  .stats:not(.show-all) > li:nth-child(n + 5) { display: none; }
+  .stats-more { display: inline-flex; align-items: center; }
+  #owner-dashboard .app-head, #more .app-head { margin-bottom: 16px; }
+}

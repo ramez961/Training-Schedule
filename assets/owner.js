@@ -104,8 +104,8 @@
       { id: 'active', label: 'Active members', value: activeNow, prev: count(m => isActive(m, from)), upGood: true, filter: 'active' },
       { id: 'expiring', label: 'Expiring in 7 days', value: count(m => membershipStatus(m.memberships, now).key === 'expiring'), note: 'Renew before access ends', filter: 'expiring' },
       { id: 'ended', label: `Ended, last ${state.range} days`, value: count(m => endedBetween(m, from, now)), prev: count(m => endedBetween(m, prevFrom, from)), upGood: false, filter: 'ended-range' },
-      { id: 'new', label: `New members, last ${state.range} days`, value: count(m => m.memberships.length && firstStart(m) >= from && firstStart(m) < now), prev: count(m => m.memberships.length && firstStart(m) >= prevFrom && firstStart(m) < from), upGood: true },
       { id: 'revenue', label: `Payments, last ${state.range} days`, text: moneyText(revenue), value: revenue[mainCurrency] || 0, prev: revenuePrev[mainCurrency] || 0, upGood: true, money: mainCurrency },
+      { id: 'new', label: `New members, last ${state.range} days`, value: count(m => m.memberships.length && firstStart(m) >= from && firstStart(m) < now), prev: count(m => m.memberships.length && firstStart(m) >= prevFrom && firstStart(m) < from), upGood: true },
       { id: 'workouts', label: `Workouts completed, last ${state.range} days`, value: workoutsIn(from, now + 1).length, prev: workoutsIn(prevFrom, from).length, upGood: true },
       { id: 'trained', label: 'Active members who trained this week', text: activeNow ? `${Math.round((activeTrained / activeNow) * 100)}%` : '—', note: `${activeTrained} of ${activeNow}` },
       { id: 'renewal', label: `Renewal rate, last ${state.range} days`, text: renewalRate(from, now) === null ? '—' : `${renewalRate(from, now)}%`, note: 'Renewed within 7 days of ending' }
@@ -303,7 +303,7 @@
   function showFilter(filter) {
     state.filter = filter;
     renderMembers();
-    $('members').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    location.hash = 'members';
   }
 
   // ---- Member panel: details, renew, extend, status ----------------------
@@ -695,11 +695,13 @@
       if (!access.ok) {
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = true;
+        $('more').hidden = true;
         photoRequest?.abort();
         location.replace('./');
         return false;
       }
-      $('owner-menu').hidden = $('owner-sign-out').hidden = false;
+      $('owner-menu').hidden = false;
+      showView();
       const since = new Date(Date.now() - 190 * DAY).toISOString();
       const [members, workouts] = await Promise.all([
         B.listMembers(target ?? undefined), B.listCompletedWorkouts(since, target ?? undefined)
@@ -714,18 +716,15 @@
       const time = new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
       $('updated').textContent = 'Updated ' + time;
       if (state.openMember !== null) {
-        $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = false;
-        $('dashboard-link').removeAttribute('aria-current');
+        showView();
         renderMemberPanel();
       } else {
         photoRequest?.abort();
         $('member-panel').replaceChildren();
         $('owner-member-page').hidden = true;
-        $('owner-dashboard').hidden = false;
-        $('dashboard-link').setAttribute('aria-current', 'page');
+        state.loaded = true;
         renderAll();
-        void loadWaitingMembers();
       }
       return true;
     } catch (error) {
@@ -742,11 +741,72 @@
     }
   }
 
+  // ---- Tabs: Home, Members, Programs and More ----------------------------
+  const views = { home: 'Home', members: 'Members', programs: 'Programs', more: 'More' };
+  function showView() {
+    const onMember = state.openMember !== null;
+    const requested = location.hash.slice(1);
+    const view = Object.hasOwn(views, requested) ? requested : 'home';
+    $('owner-dashboard').hidden = onMember || !state.loaded || view === 'more';
+    document.querySelectorAll('[data-owner-view]').forEach(section => {
+      section.hidden = onMember || section.dataset.ownerView !== view;
+    });
+    document.querySelectorAll('[data-view-link]').forEach(link => {
+      if (link.dataset.viewLink === (onMember ? 'members' : view)) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    document.title = (onMember ? 'Member' : views[view]) + ' | FORM Athletic Club';
+    if (onMember || !state.loaded) return;
+    if (view === 'home') {
+      renderCharts(); // Charts size themselves to the page, so draw them once it is visible.
+      void loadWaitingMembers();
+    }
+    if (view === 'programs' && !state.programs) void loadPrograms();
+  }
+
+  function renderPrograms() {
+    const plural = (n, word) => `${formatNumber(n)} ${word}${n === 1 ? '' : 's'}`;
+    $('programs-status').textContent = state.programs.length ? '' : 'No programs yet. Create the first one.';
+    $('program-list').replaceChildren(...state.programs.map(program => {
+      const workouts = new Map();
+      for (const entry of [...program.exercises].sort((a, b) => a.workout_number - b.workout_number || a.position - b.position)) {
+        if (!workouts.has(entry.workout_number)) workouts.set(entry.workout_number, { title: entry.workout_title, entries: [] });
+        workouts.get(entry.workout_number).entries.push(entry);
+      }
+      const using = state.members.filter(member => member.program?.id === program.id).length;
+      return h('details', { class: 'panel program-card' },
+        h('summary', {}, h('strong', {}, program.title),
+          h('span', { class: 'cell-sub' }, `${plural(workouts.size, 'workout')} · ${plural(using, 'member')} on it now`)),
+        program.notes && h('p', { class: 'program-notes' }, program.notes),
+        [...workouts.values()].map(workout => h('section', {}, h('h3', {}, workout.title),
+          h('ul', {}, workout.entries.map(entry => h('li', {}, h('span', {}, entry.exercise?.name || 'Exercise unavailable'),
+            h('span', { class: 'muted' }, `${entry.sets} × ${entry.reps_min === entry.reps_max ? entry.reps_min : entry.reps_min + '–' + entry.reps_max}`)))))));
+    }));
+  }
+
+  let loadingPrograms = false;
+  async function loadPrograms() {
+    if (loadingPrograms) return;
+    loadingPrograms = true;
+    $('programs-retry').hidden = true;
+    if (!state.programs) $('programs-status').textContent = 'Loading programs…';
+    try {
+      state.programs = await B.listPublishedPrograms();
+      renderPrograms();
+    } catch {
+      $('programs-status').textContent = 'Programs could not load.';
+      $('programs-retry').hidden = false;
+    } finally {
+      loadingPrograms = false;
+    }
+  }
+
   function renderAll() {
     renderStats();
-    renderCharts();
     renderAttention();
     renderMembers();
+    if (state.programs) renderPrograms();
+    showView();
   }
 
   function bindAddMember() {
@@ -868,6 +928,19 @@
       renderCharts();
       if (state.filter === 'ended-range') renderMembers();
     }));
+    window.addEventListener('hashchange', () => {
+      if (state.openMember !== null) return;
+      showView();
+      window.scrollTo(0, 0);
+    });
+    $('stats-more').addEventListener('click', event => {
+      const all = $('stats').classList.toggle('show-all');
+      event.target.setAttribute('aria-expanded', String(all));
+      event.target.textContent = all ? 'Show fewer numbers' : 'Show all numbers';
+    });
+    $('programs-retry').addEventListener('click', () => void loadPrograms());
+    // A program may have been published while the dialog was open.
+    document.querySelector('.program-builder')?.addEventListener('close', () => void loadPrograms());
     $('refresh').addEventListener('click', () => { if (!state.saving) void load(); });
     $('revenue-currency').addEventListener('change', event => { state.currency = event.target.value; renderCharts(); });
     $('retry').addEventListener('click', () => void load());
@@ -880,6 +953,7 @@
         sessionStorage.removeItem(viewKey);
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = true;
+        $('more').hidden = true;
         photoRequest?.abort();
         location.replace('./');
       } catch {
@@ -888,7 +962,6 @@
       }
     });
     if (!await load()) return;
-    if (state.openMember === null && location.hash === '#members') $('members').scrollIntoView();
     if (state.openMember !== null && location.hash === '#renew-title') {
       const heading = $('renew-title');
       if (!heading) return;

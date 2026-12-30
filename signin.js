@@ -132,12 +132,16 @@
     const progressVisible = memberSignedIn && !staffScheduleRole && progressSections.has(location.hash);
     const accountVisible = progressVisible || (memberSignedIn && !staffScheduleRole && accountSections.has(location.hash));
     const dashboard = byId('staff-dashboard-link');
-    dashboard.hidden = !staffScheduleRole;
-    if (staffScheduleRole) dashboard.href = staffScheduleRole === 'owner' ? 'owner.html' : 'coach.html';
+    // The owner has the same tabs here as on owner.html, where My training is under More.
+    const isOwner = staffScheduleRole === 'owner';
+    document.querySelectorAll('[data-owner-tab]').forEach(link => { link.hidden = !isOwner; });
+    dashboard.hidden = staffScheduleRole !== 'coach';
+    if (staffScheduleRole === 'coach') dashboard.href = 'coach.html';
     else dashboard.removeAttribute('href');
     const trainingLink = byId('member-training-link');
     const progressLink = byId('member-progress-link');
     const accountLink = byId('member-account-link');
+    trainingLink.hidden = isOwner;
     trainingLink.querySelector('span').textContent = staffScheduleRole ? 'My training' : 'Today';
     progressLink.hidden = accountLink.hidden = Boolean(staffScheduleRole);
     const currentLink = progressVisible ? progressLink : accountVisible ? accountLink : trainingLink;
