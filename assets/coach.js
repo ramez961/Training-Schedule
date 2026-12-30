@@ -18,7 +18,7 @@
         location.replace('./');
         return;
       }
-      signOut.hidden = false;
+      document.getElementById('coach-menu').hidden = false;
       const members = await backend.listMembers();
       if (signal.aborted) return;
       status.textContent = members.length ? '' : 'No members are assigned to you yet.';

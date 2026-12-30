@@ -38,6 +38,9 @@
   const trainingDaysForm = byId('training-days-form');
   const trainingDaysStatus = byId('training-days-status');
 
+  const personalSchedule = new URLSearchParams(location.search).get('schedule') === 'mine';
+  let staffScheduleRole;
+
   const screens = {
     service_error: ['Sign in', 'The sign-in service is unavailable.'],
     signed_out: ['Sign in', 'Use the email and password you set for FORM.'],
@@ -74,15 +77,20 @@
   }
 
   async function checkAccess() {
+    staffScheduleRole = undefined;
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
-      if (!failure && data === 'coach') {
-        location.replace('coach.html');
-        return;
-      }
-      if (!failure && data === 'owner') {
-        location.replace('owner.html');
+      if (!failure && (data === 'owner' || data === 'coach')) {
+        if (!personalSchedule) {
+          location.replace(data === 'owner' ? 'owner.html' : 'coach.html');
+          return;
+        }
+        staffScheduleRole = data;
+        show('active');
+        const schedule = await client.rpc('form_ensure_staff_schedule');
+        if (schedule.error) throw schedule.error;
+        await loadMemberProgram('active');
         return;
       }
       if (failure || !Object.hasOwn(screens, data) || ['service_error', 'checking'].includes(data)) {
@@ -111,7 +119,12 @@
   }
 
   function showMemberView() {
-    const accountVisible = memberSignedIn && accountSections.has(location.hash);
+    const accountVisible = memberSignedIn && !staffScheduleRole && accountSections.has(location.hash);
+    const dashboard = byId('staff-dashboard-link');
+    dashboard.hidden = !staffScheduleRole;
+    if (staffScheduleRole) dashboard.href = staffScheduleRole === 'owner' ? 'owner.html' : 'coach.html';
+    else dashboard.removeAttribute('href');
+    byId('member-account-link').hidden = Boolean(staffScheduleRole);
     const memberLayout = memberReady || accountVisible;
     byId('main').hidden = memberLayout;
     byId('brand-styles').disabled = memberLayout;

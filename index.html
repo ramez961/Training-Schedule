@@ -28,7 +28,7 @@
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
   <script defer src="assets/account.js?v=dashboard-ui-1"></script>
-  <script defer src="signin.js?v=coach-1"></script>
+  <script defer src="signin.js?v=staff-schedule-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -44,6 +44,8 @@
         </svg>
       </summary>
       <nav aria-label="Member links">
+        <a href="#member-checklist">My training schedule</a>
+        <a id="staff-dashboard-link" hidden>Back to dashboard</a>
         <a id="member-account-link" href="#my-account">My account</a>
         <button id="member-training-days" type="button">Training days</button>
         <button id="member-sign-out" type="button">Sign out</button>
