@@ -98,3 +98,5 @@ code { font-size: 13px; }
 /* Links that sit in forms */
 .text-link { justify-self: start; margin-top: 6px; font-size: 13px; color: var(--ink); }
 .button-link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 16px; border-radius: 4px; font-size: 13px; font-weight: 700; text-decoration: none; margin-bottom: 10px; }
+.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+.check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }

@@ -109,11 +109,11 @@ Every database function the site calls exists in the migrations. The argument na
 | Owner dashboard | `form_record_membership`, `form_extend_membership`, `form_set_membership_status`, `form_correct_membership_payment`, `form_members_waiting_for_program`, `form_set_coach_role`, `form_save_coaching_access` |
 | Owner and coach | `form_list_coaching_members`, `form_list_coaching_programs`, `form_assign_coaching_program`, `form_publish_program` |
 
-The Edge Function `add-member` creates a setup link for a new member. It accepts only the owner, and only allows calls from `https://ramez961.github.io`, so it won't work from a local page or a new domain until that is changed. It returns the link to the owner and sends no email.
+The Edge Function `add-member` creates a setup link for a new member. It accepts only the owner, and only allows calls from `https://ramez961.github.io`, so it won't work from a local page or a new domain until that is changed. It sends no email itself; the site calls `member-access` for that.
 
 ### Work to do, in order
 
-1. **Password reset:** finish the Supabase settings in the next section.
+1. **Emails:** finish the Supabase settings in the next section.
 2. **Access tests** on a test project, by calling the API directly and not only through the pages:
    - an expired member and a suspended member, each with a session that is still open
    - a coach with an assigned member and an unassigned one, then after access is removed
@@ -125,15 +125,18 @@ The Edge Function `add-member` creates a setup link for a new member. It accepts
 6. **Editing a program:** add a function that publishes a new version linked by `previous_version_id`, and decide how members on the old version move over. `form_assign_coaching_program` already ends the old assignment and keeps past workouts, but refuses a start date that clashes with existing workouts.
 7. **Later:** `equipment`, `exercise_equipment`, `nutrition_logs` and `water_logs` exist but have no pages.
 
-## Password reset: setup still needed in Supabase
+## Setup emails and password resets
 
-The page is built but has not been tested with a real email. The live settings weren't visible, so check these:
+- **Add member** calls `add-member` (creates the account, unchanged), then `member-access` with `send: "email"`. If the email fails, the member still exists and the owner can resend or copy a link.
+- **`member-access`** (deployed 2026-12-30) is owner-only. It emails a member a link, or returns a one-time token for the owner to share (`send: "link"`). Unconfirmed accounts get an invite, others a password reset. It refuses the owner account and writes to `audit_logs`. The buttons are on a member's Profile tab.
+- **`reset-password.html`** handles every link as `#token_hash=...&type=invite|recovery`. The token is used only when the form is submitted, so mail scanners can't use it up. It still accepts Supabase's default links, and `signin.js` forwards any that land on the sign-in page. Old `#invite=` links also still work.
 
-1. **Authentication → URL Configuration → Redirect URLs:** add `https://ramez961.github.io/Training-Schedule/reset-password.html`.
-2. **Email sending:** Supabase's built-in email service is limited and is not meant for real members. Set up custom SMTP.
-3. **Test** with one member account, and with the owner account. The page asks for an authenticator code only if the account has one set up.
+**Still needed in the Supabase dashboard** (on 2026-12-30 the logs showed Site URL as `http://localhost:3000`, which is why email links opened a dead local page):
 
-The link on the sign-in card is added by `signin.js`, because `index.html` was not edited.
+1. **Authentication > URL Configuration:** Site URL `https://ramez961.github.io/Training-Schedule/`, and Redirect URL `https://ramez961.github.io/Training-Schedule/reset-password.html`.
+2. **Authentication > Emails > SMTP:** a real sending account with the sender name FORM Athletic Club. Supabase's built-in email only delivers to the project's own team.
+3. **Authentication > Emails > Templates:** paste `supabase/email-templates/invite.html` into Invite user (subject: Set up your FORM account) and `recovery.html` into Reset password (subject: Reset your FORM password).
+4. **Test** with a real member: add, open the email, set a password, sign in, then reset it.
 
 ## Open items
 
