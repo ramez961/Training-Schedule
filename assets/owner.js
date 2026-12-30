@@ -341,9 +341,10 @@
       if (signal.aborted) return;
       if (height) fields.push(h('div', {}, h('dt', {}, 'Height'), h('dd', {}, height.height_cm + ' cm')));
       const injuryNote = injury?.current_injuries?.trim();
-      root.replaceChildren(fields.length ? h('dl', { class: 'facts' }, fields) : null,
-        injuryNote ? h('div', {}, h('h4', {}, 'Member’s injury note'), h('p', {}, injuryNote),
-          h('p', { class: 'form-note' }, 'Updated ' + formatDate(injury.created_at))) : null);
+      const details = [fields.length && h('dl', { class: 'facts' }, fields),
+        injuryNote && h('div', {}, h('h4', {}, 'Member’s injury note'), h('p', {}, injuryNote),
+          h('p', { class: 'form-note' }, 'Updated ' + formatDate(injury.created_at)))];
+      root.replaceChildren(...details.filter(Boolean));
       if (!fields.length && !injuryNote) root.textContent = 'No profile details recorded yet.';
     } catch {
       if (!signal.aborted) root.textContent = 'Could not load profile details.';
@@ -524,11 +525,12 @@
       link: h('a', { href: '#member-' + tab.key }, tab.label),
       panel: h('div', { class: 'member-tab-content' }, ...tab.content)
     }));
+    const setup = memberSetup(m, status);
     $('member-panel').replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h1', { id: 'member-title' }, fullName(m)),
           h('p', { class: 'panel-meta' }, statusBadge(status), ' ', statusLine(status)))),
-      memberSetup(m, status),
+      ...(setup ? [setup] : []),
       h('nav', { class: 'member-tabs', 'aria-label': 'Member details' }, tabs.map(tab => tab.link)),
       ...tabs.map(tab => tab.panel));
 

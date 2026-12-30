@@ -29,3 +29,8 @@ dialog{width:calc(100% - 30px);max-width:460px;max-height:88dvh;overflow:auto;bo
 .training-days-options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .training-days-options input[type=checkbox] { width: auto; min-height: auto; margin: 0; }
 .training-days-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Only the current training day can be ticked. */
+.session-locked .set { cursor: not-allowed; }
+.session-locked .set[aria-pressed=false] { background: var(--surface); border-color: var(--line); color: var(--muted); }
+.session-locked .set[aria-pressed=false]:before { border-color: #b9c0c9; }

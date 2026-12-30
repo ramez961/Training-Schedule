@@ -241,3 +241,27 @@
   .member-table-view { display: none; }
   .member-cards { display: grid; gap: 8px; }
 }
+
+/* Member account: brand.css is off while this view is open, so its form styles are set here. */
+.member-account form { display: grid; gap: 8px; }
+.member-account form + form { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.member-account label { font-size: 12px; font-weight: 650; }
+.member-account :is(input:not([type=checkbox]), select) {
+  width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px;
+}
+.member-account :is(input:not([type=checkbox]), select):hover { border-color: #b9c0c9; }
+.member-account :is(select, textarea):focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+.member-account .field-row > div { align-content: start; }
+.member-account form > :is(.primary, .secondary) { justify-self: start; margin-top: 8px; }
+.member-account .secondary {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px;
+  border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 12px; text-decoration: none;
+}
+.member-account .secondary:hover:not(:disabled) { background: var(--surface); }
+.member-account .account-back { margin-bottom: 16px; }
+
+/* Checkbox rows in staff forms */
+.panel-form > label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.panel-form input[type=checkbox] { width: 18px; min-height: 0; height: 18px; margin: 0; flex: none; }

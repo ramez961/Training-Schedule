@@ -141,6 +141,8 @@
     accountView.hidden = !accountVisible;
     byId('account-styles').media = accountVisible ? 'all' : 'not all';
     byId('account-photo-styles').media = accountVisible ? 'all' : 'not all';
+    const viewTitle = accountVisible ? 'My account' : memberReady ? 'Training checklist' : byId('title').textContent;
+    document.title = viewTitle + ' | FORM Athletic Club';
     document.querySelector('.skip-link').hash = accountVisible ? 'my-account' : memberReady ? 'member-checklist' : 'main';
 
     if (accountVisible && !accountRequest) {

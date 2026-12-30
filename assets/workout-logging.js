@@ -167,6 +167,7 @@
 
     function updateChecks() {
       const workout = renderedWorkout;
+      panel.classList.toggle('session-locked', !workout.editable);
       let total = 0;
       let complete = 0;
       workout.exercises.forEach((exercise, index) => {
@@ -403,7 +404,7 @@
       const button = event.target.closest('[data-pr]');
       if (!button) return;
       recordExercise = renderedWorkout.exercises[Number(button.dataset.pr)];
-      const entered = byId('weight-' + button.dataset.pr).value.trim().match(/^(d+(?:[.,]d+)?)s*(kg|lbs?)?$/i);
+      const entered = byId('weight-' + button.dataset.pr).value.trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|lbs?)?$/i);
       byId('personalRecordTitle').textContent = 'Record a PR · ' + recordExercise.name;
       byId('personalRecordLoad').value = entered ? entered[1].replace(',', '.') : '';
       byId('personalRecordUnit').value = entered?.[2]?.toLowerCase().startsWith('lb') ? 'lb' : 'kg';

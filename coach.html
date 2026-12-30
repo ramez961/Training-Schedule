@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1322">
   <meta name="robots" content="noindex">
   <title>Coach dashboard | FORM Athletic Club</title>
   <link rel="icon" href="assets/form-mark-96.webp" type="image/webp">
   <link rel="stylesheet" href="assets/brand.css?v=shared-header-1">
   <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
-  <link rel="stylesheet" href="assets/app.css?v=program-builder-1">
+  <link rel="stylesheet" href="assets/app.css?v=layout-fixes-1">
   <link rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
   <script src="assets/supabase-config.js" defer></script>
@@ -21,10 +22,16 @@
   <script src="assets/coach.js?v=staff-schedule-1" defer></script>
 </head>
 <body data-coach-dashboard>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <div class="club-strip">THE EVERYDAY ATHLETE’S CLUB <span>STRENGTH · MOVEMENT · WELLBEING</span></div>
   <header class="club-header">
     <a class="club-logo" href="./"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></a>
     <details class="club-menu" id="coach-menu" hidden>
-      <summary aria-label="Coach menu">Menu</summary>
+      <summary aria-label="Coach menu">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </summary>
       <nav aria-label="Coach links">
         <a href="./?schedule=mine">My training schedule</a>
         <button type="button" id="create-program">Create program</button>
@@ -32,10 +39,11 @@
       </nav>
     </details>
   </header>
-  <main class="app">
+  <main class="app" id="main">
     <h1>Coach dashboard</h1>
     <p id="coach-status" role="status">Checking access…</p>
     <div id="coach-members" aria-label="Assigned members"></div>
   </main>
+  <footer class="club-footer"><p>Your pace. Your progress.</p><small>© 2026 FORM Athletic Club · Coach area.</small></footer>
 </body>
 </html>
