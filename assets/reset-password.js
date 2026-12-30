@@ -8,8 +8,12 @@
   const updateForm = byId('update-form');
   const mfaField = byId('mfa-field');
   const code = byId('mfa-code');
+  const expiredLink = 'That link expired or was already used. Enter your email to get a new one.';
   let client;
   let factors = [];
+  // From a FORM email or a link the owner shared. It is used only when the form is submitted,
+  // so mail scanners that open links can't use it up.
+  let link;
 
   function setError(message = '') {
     byId('error').textContent = message;
@@ -35,24 +39,40 @@
       show(null, 'Reset your password', 'Could not load the reset service. Check your connection and reload the page.');
       return;
     }
-    const linkFailed = new URLSearchParams(location.hash.slice(1)).has('error');
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const linkFailed = hash.has('error');
+    const emailedType = hash.get('type');
+    if (hash.get('token_hash') && ['invite', 'recovery'].includes(emailedType)) link = { token_hash: hash.get('token_hash'), type: emailedType };
     // Separate storage keeps the emailed link from replacing a sign-in open in this tab.
     client = window.supabase.createClient(projectUrl, key, {
       auth: { storage: sessionStorage, storageKey: 'form:reset', detectSessionInUrl: true }
     });
+    if (link) {
+      showUpdate(emailedType);
+      return;
+    }
     const { session } = await check(client.auth.getSession());
     if (!session) {
       show(requestForm, 'Reset your password', 'Enter the email you sign in with to get a reset link.');
-      if (linkFailed) setError('That reset link expired or was already used. Request a new one.');
+      if (linkFailed) setError(expiredLink);
       return;
     }
+    await loadFactors();
+    showUpdate(emailedType);
+  }
+
+  function showUpdate(type) {
+    show(updateForm, type === 'invite' ? 'Welcome to FORM' : 'Set a new password',
+      (type === 'invite' ? 'Choose a password for your account. ' : '') + 'Use at least 8 characters.');
+  }
+
+  async function loadFactors() {
     const level = await check(client.auth.mfa.getAuthenticatorAssuranceLevel());
     if (level.nextLevel === 'aal2' && level.currentLevel !== 'aal2') {
       factors = (await check(client.auth.mfa.listFactors())).totp.filter(factor => factor.status === 'verified');
     }
     mfaField.hidden = !factors.length;
     code.required = factors.length > 0;
-    show(updateForm, 'Set a new password', 'Use at least 8 characters.');
   }
 
   requestForm.addEventListener('submit', async event => {
@@ -103,6 +123,26 @@
     button.disabled = true;
     setError();
     try {
+      if (link) {
+        const { error } = await client.auth.verifyOtp(link);
+        if (error) {
+          // Only a rejected link is replaced. After a connection problem the same link can be tried again.
+          if (!error.status || error.status >= 500 || error.status === 429) throw error;
+          link = undefined;
+          history.replaceState(null, '', location.pathname);
+          show(requestForm, 'Get a new link', 'Enter the email you sign in with.');
+          setError(expiredLink);
+          return;
+        }
+        link = undefined;
+        history.replaceState(null, '', location.pathname);
+        await loadFactors();
+        if (factors.length) {
+          setError('Enter the code from your authenticator app to finish.');
+          code.focus();
+          return;
+        }
+      }
       if (!await verifyCode()) {
         setError('That code did not work. Enter the current code from your authenticator app.');
         code.value = '';
@@ -111,15 +151,21 @@
       }
       await check(client.auth.updateUser({ password: password.value }));
       updateForm.reset();
-      show(null, 'Password changed', 'You can now sign in with your new password.');
+      show(null, 'Password saved', 'You can now sign in with your new password.');
+      byId('back').className = 'primary button-link';
+      byId('back').textContent = 'Sign in';
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
     } catch (error) {
       setError(error?.code === 'weak_password' ? 'Choose a stronger password.'
         : error?.code === 'same_password' ? 'Choose a password different from your current one.'
-        : 'Could not save the password. Request a new reset link and try again.');
+        : 'Could not save the password. Check your connection and try again.');
     } finally {
       button.disabled = false;
     }
+  });
+
+  byId('show-password').addEventListener('change', event => {
+    for (const id of ['new-password', 'confirm-password']) byId(id).type = event.target.checked ? 'text' : 'password';
   });
 
   start().catch(() => show(null, 'Reset your password', 'Could not check your reset link. Reload the page to try again.'));

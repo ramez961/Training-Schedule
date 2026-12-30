@@ -447,6 +447,12 @@
   });
 
   async function start() {
+    // Email links belong to the password page, even if Supabase sends them here.
+    const linked = new URLSearchParams(location.hash.slice(1));
+    if (linked.has('token_hash') || linked.has('error_code') || (linked.has('access_token') && ['invite', 'recovery'].includes(linked.get('type')))) {
+      location.replace('reset-password.html' + location.hash);
+      return;
+    }
     const key = window.formSupabasePublishableKey;
     if (!window.supabase?.createClient || !key) {
       show('service_error', 'Could not load the sign-in service. Check your connection and reload the page.');

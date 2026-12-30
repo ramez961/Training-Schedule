@@ -113,7 +113,7 @@
 .panel-section h3 { margin: 0 0 10px; font-size: 16px; }
 .owner-onboarding { margin-bottom: 12px; }
 .owner-onboarding ol { padding-left: 24px; }
-.owner-onboarding input { width: 100%; margin: 4px 0 8px; }
+.password-controls input { width: 100%; margin: 8px 0 0; }
 .panel-form { gap: 6px; }
 .panel-form .primary, .panel-form .secondary { margin-top: 8px; justify-self: start; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -338,34 +338,51 @@
     return current ? [current.title, h('span', { class: 'cell-sub' }, 'Upcoming: ' + scheduled)] : scheduled;
   }
 
+  // Email a link for choosing a password, or make one to send another way.
+  function passwordControls(member, emailLabel, message = '') {
+    const feedback = h('p', { class: 'form-note', role: 'status' }, message);
+    const link = h('input', { type: 'text', readonly: true, hidden: true, 'aria-label': 'One-time password link', onclick: () => link.select() });
+    async function run(send) {
+      if (email.disabled) return;
+      email.disabled = copy.disabled = true;
+      feedback.textContent = send === 'email' ? 'Sending…' : 'Creating link…';
+      try {
+        const result = await B.sendPasswordLink(member.id, send);
+        link.hidden = send === 'email';
+        if (send === 'email') {
+          feedback.textContent = `Email sent to ${result.email}. Any earlier link has stopped working.`;
+          return;
+        }
+        const url = new URL('reset-password.html', location.href);
+        url.search = '';
+        url.hash = new URLSearchParams({ token_hash: result.token, type: result.type }).toString();
+        link.value = url.href;
+        const copied = await navigator.clipboard.writeText(url.href).then(() => true, () => false);
+        if (!copied) link.select();
+        feedback.textContent = (copied ? 'Link copied.' : 'Copy the link above.') +
+          ' Send it only to this member: whoever opens it can set the password. Any earlier link has stopped working.';
+      } catch (error) {
+        feedback.textContent = error.message;
+      } finally {
+        email.disabled = copy.disabled = false;
+      }
+    }
+    const email = h('button', { type: 'button', class: 'secondary', onclick: () => run('email') }, emailLabel);
+    const copy = h('button', { type: 'button', class: 'secondary', onclick: () => run('link') }, 'Copy link instead');
+    return h('div', { class: 'password-controls' }, h('div', { class: 'actions' }, email, copy), link, feedback);
+  }
+
   function memberSetup(member, status) {
     if (onboarding?.memberId !== member.id) return null;
     const active = ['active', 'expiring'].includes(status.key);
     const assigned = Boolean(member.program || member.upcomingProgram);
-    const section = h('section', { class: 'panel-section owner-onboarding', 'aria-labelledby': 'member-setup-title' },
+    return h('section', { class: 'panel-section owner-onboarding', 'aria-labelledby': 'member-setup-title' },
       h('h3', { id: 'member-setup-title', tabindex: -1 }, 'New member setup'),
       h('ol', {},
+        h('li', {}, onboarding.emailed ? 'Setup email sent' : 'Send the setup email'),
         h('li', {}, active ? 'Membership active' : h('a', { href: '#member-membership' }, 'Activate membership')),
-        h('li', {}, assigned ? 'Program assigned' : active ? h('a', { href: '#member-training' }, 'Assign a program') : 'Assign a program'),
-        h('li', {}, 'Share the setup link')));
-    if (!active || !assigned) {
-      section.append(h('p', { class: 'form-note' }, 'Keep this tab open until you copy the setup link.'));
-      return section;
-    }
-    const url = onboarding.setupLink;
-    const input = h('input', { id: 'member-setup-link', type: 'text', readonly: true, value: url });
-    const feedback = h('p', { class: 'form-note', role: 'status' });
-    const copy = h('button', { type: 'button', class: 'primary', onclick: async () => {
-      try {
-        await navigator.clipboard.writeText(url);
-        feedback.textContent = 'Link copied. Share it privately with the member.';
-      } catch {
-        input.select();
-        feedback.textContent = 'Select and copy the setup link.';
-      }
-    } }, 'Copy setup link');
-    section.append(h('label', { for: input.id }, 'One-time setup link'), input, copy, feedback);
-    return section;
+        h('li', {}, assigned ? 'Program assigned' : active ? h('a', { href: '#member-training' }, 'Assign a program') : 'Assign a program')),
+      passwordControls(member, onboarding.emailed ? 'Send email again' : 'Send setup email', onboarding.message));
   }
 
   async function renderMemberContext(root, member, signal) {
@@ -576,6 +593,9 @@
             h('div', {}, h('dt', {}, 'Email'), h('dd', {}, m.contact_email || '—')),
             h('div', {}, h('dt', {}, 'Phone'), h('dd', {}, m.phone || '—')),
             h('div', {}, h('dt', {}, 'Member since'), h('dd', {}, formatDate(m.created_at)))),
+          section('member-password-title', 'Password',
+            h('p', { class: 'form-note' }, 'Send a link this member can use to choose a new password.'),
+            passwordControls(m, 'Email password link')),
           section('member-context-title', 'Profile details', context),
           h('p', { class: 'form-note' }, 'Member UID ', h('code', {}, m.id))
         ],
@@ -829,12 +849,14 @@
       event.preventDefault();
       if (submit.disabled) return;
       submit.disabled = close.disabled = true;
-      status.textContent = 'Creating setup link…';
+      status.textContent = 'Adding member…';
       try {
-        const { memberId, token } = await B.addMember(Object.fromEntries(new FormData(form)));
-        const setup = new URL('./', location.href);
-        setup.hash = new URLSearchParams({ invite: token }).toString();
-        onboarding = { memberId, setupLink: setup.href };
+        const { memberId } = await B.addMember(Object.fromEntries(new FormData(form)));
+        status.textContent = 'Sending the setup email…';
+        // The member exists now, so a failed email is shown on their page instead of failing the form.
+        onboarding = await B.sendPasswordLink(memberId, 'email').then(
+          ({ email }) => ({ memberId, emailed: true, message: `Sent to ${email}. Ask them to check their spam folder too.` }),
+          error => ({ memberId, emailed: false, message: error.message }));
         state.openMember = memberId;
         history.pushState(null, '', memberUrl(memberId, '#member-membership'));
         dialog.close();

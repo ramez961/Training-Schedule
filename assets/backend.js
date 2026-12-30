@@ -184,6 +184,16 @@
         return data;
       },
 
+      // send: 'email' has Supabase email the member; 'link' returns a one-time token to pass on.
+      async sendPasswordLink(memberId, send) {
+        const { data, error } = await connection().functions.invoke('member-access', { body: { memberId, send } });
+        if (error || !data?.type || (send === 'link' && !data.token)) {
+          const reason = error?.context instanceof Response ? await error.context.json().catch(() => null) : null;
+          throw new Error(reason?.message || 'Could not send the password link. Try again.');
+        }
+        return data;
+      },
+
       listWaitingMembers: () => pages(() => connection().rpc('form_members_waiting_for_program').order('id')),
 
       listPublishedPrograms: () => pages(() => connection().from('programs')
