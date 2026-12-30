@@ -60,13 +60,13 @@ The owner asked on 2026-12-30 for Codex to take over the backend. This section c
 4. Never put the service role key in the site or in git. The site uses only the publishable key.
 5. Keep function names and argument names the same. The site calls them by name, so a renamed argument breaks a page. If one must change, change the site in the same piece of work.
 
-### Decision for the owner: two-step sign-in is off for the owner account
+### Decided: the owner signs in with a password only
 
-`20261230104208_coach_role_scope.sql` changed `form_private.is_owner()`. Before, it needed the owner role **and** an authenticator code (`aal2`). Now it needs only the role. The same file removed `owner_mfa_required` from `form_access_state()`.
+On 2026-12-30 the owner chose to keep password-only sign-in for the owner account. **Don't turn the authenticator requirement back on unless the owner asks.**
 
-- **Effect, if that migration is live:** the owner's password alone opens every member's details, payments, health notes and photos.
-- The authenticator screens in `signin.js` are still there but never appear. `supabase/README.md` still describes the old behaviour.
-- It looks deliberate, so **ask the owner before changing it**. To turn it back on, restore both checks in a new migration, and confirm the owner can enrol and sign in with an authenticator on a test project first. A mistake here locks the owner out.
+- `20261230104208_coach_role_scope.sql` made this change: `form_private.is_owner()` checks only the owner role, and `form_access_state()` no longer returns `owner_mfa_required`.
+- The owner was told the risk: if that migration is live, the password alone opens every member's details, payments, health notes and photos.
+- The authenticator screens in `signin.js` are unused. `supabase/README.md` still describes the old behaviour.
 
 ### How access works
 
@@ -101,17 +101,16 @@ The Edge Function `add-member` creates a setup link for a new member. It accepts
 ### Work to do, in order
 
 1. **Password reset:** finish the Supabase settings in the next section.
-2. **Owner two-step sign-in:** get the owner's decision above.
-3. **Access tests** on a test project, by calling the API directly and not only through the pages:
+2. **Access tests** on a test project, by calling the API directly and not only through the pages:
    - an expired member and a suspended member, each with a session that is still open
    - a coach with an assigned member and an unassigned one, then after access is removed
    - one member trying to read another member's profile, workouts, health notes and photos
    - a member trying to change roles or memberships
-4. **Full member test:** add member, open the setup link, record a payment, assign a program, tick sets, reload. Then use **Correct** on the payment. That button is new and hasn't been used on live data.
-5. **Injury form:** it stays off until `form_private.current_assessment_notice()` returns approved text. The owner must supply the wording. Add it with a version in a new migration.
-6. **Body measurements:** the `measurements` table already has weight, body fat, chest, waist, hips, arms and thighs, with member read and write rules. This looks like site work only. Coaches can't see measurements.
-7. **Editing a program:** add a function that publishes a new version linked by `previous_version_id`, and decide how members on the old version move over. `form_assign_coaching_program` already ends the old assignment and keeps past workouts, but refuses a start date that clashes with existing workouts.
-8. **Later:** `equipment`, `exercise_equipment`, `nutrition_logs` and `water_logs` exist but have no pages.
+3. **Full member test:** add member, open the setup link, record a payment, assign a program, tick sets, reload. Then use **Correct** on the payment. That button is new and hasn't been used on live data.
+4. **Injury form:** it stays off until `form_private.current_assessment_notice()` returns approved text. The owner must supply the wording. Add it with a version in a new migration.
+5. **Body measurements:** the `measurements` table already has weight, body fat, chest, waist, hips, arms and thighs, with member read and write rules. This looks like site work only. Coaches can't see measurements.
+6. **Editing a program:** add a function that publishes a new version linked by `previous_version_id`, and decide how members on the old version move over. `form_assign_coaching_program` already ends the old assignment and keeps past workouts, but refuses a start date that clashes with existing workouts.
+7. **Later:** `equipment`, `exercise_equipment`, `nutrition_logs` and `water_logs` exist but have no pages.
 
 ## Password reset: setup still needed in Supabase
 
