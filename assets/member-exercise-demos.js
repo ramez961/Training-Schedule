@@ -467,6 +467,36 @@
   "Wrist roller": "Hold the roller steady and wind the cord by alternating hands. Unwind it slowly without swinging the weight."
 }).map(([name, cue]) => [name.toLowerCase(), cue]));
 
+  const matchedGifs = new Map(Object.entries({
+  "Barbell row, close reverse grip": "0118-SzX3uzM",
+  "Cable curl": "0868-G08RZcQ",
+  "Cable overhead extension": "0194-2IxROQ1",
+  "Close-grip dumbbell press": "1731-7jGOBF3",
+  "Deadlift": "0032-ila4NZS",
+  "Dips": "0814-X6C6i5Y",
+  "Donkey or single-leg calf raises": "0284-u5ESqzH",
+  "Flat bench press": "0025-EIeI8Vf",
+  "Flat dumbbell flyes": "0308-yz9nUhF",
+  "Fly machine": "0596-v3xmPAR",
+  "Incline dumbbell press": "0314-ns0SIbU",
+  "Incline dumbbell rows": "0327-7vG5o25",
+  "Incline prone rear raise": "0326-vYk8lqw",
+  "Preacher EZ curl": "1627-hacCyUv",
+  "Pulldown, close grip": "2616-4c9BhzB",
+  "Rear pulldown, wide grip": "1325-CmEr4pM",
+  "Reverse barbell lunges": "0078-VaP75jl",
+  "Reverse fly machine": "0602-myfUsKf",
+  "Reverse wrist curls": "1411-yzYH9pI",
+  "Seated dumbbell overhead press": "0405-znQUdHY",
+  "Seated hammer curl": "1678-IGtBdNT",
+  "Squats": "0043-qXTaZnJ",
+  "Standing barbell curl": "0031-25GPyDY",
+  "Standing calf raises": "1490-6HmFgmx",
+  "Wrist curls": "1412-SJAA2IQ",
+  "Wrist roller": "0859-bd5b860"
+})
+    .map(([name, asset]) => [name.toLowerCase(), asset]));
+
   function exerciseGuide(exercise) {
     const name = exercise.name?.trim().toLowerCase();
     const reference = exercise.demo_reference;
@@ -475,6 +505,12 @@
     if (paths.has(reference)) return paths.get(reference);
     if (/^assets\/exercises\/[a-z0-9][a-z0-9_-]*\.gif$/i.test(reference || '')) {
       return { image: reference, exerciseName: exercise.name, cues: namedGuide?.cues || (cue ? [cue] : []) };
+    }
+    const datasetAsset = matchedGifs.get(name);
+    if (datasetAsset) {
+      const file = datasetAsset === '0327-7vG5o25' ? 'chest-supported-row.gif' : datasetAsset + '.gif';
+      return { image: 'assets/exercises/' + file, exerciseName: exercise.name, provider: 'Gym visual',
+        url: "https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/" + datasetAsset + '.gif', cues: cue ? [cue] : [] };
     }
     return namedGuide || (cue ? { cues: [cue] } : null);
   }
@@ -519,7 +555,10 @@
       dialog.querySelector('#demoCues').open = !guide.image;
       if (guide.provider) {
         dialog.querySelector('#demoSource').href = guide.url;
-        dialog.querySelector('#demoTechnique').href = guide.techniqueUrl;
+        const technique = dialog.querySelector('#demoTechnique');
+        technique.hidden = !guide.techniqueUrl;
+        if (guide.techniqueUrl) technique.href = guide.techniqueUrl;
+        else technique.removeAttribute('href');
       }
       dialog.showModal();
     });

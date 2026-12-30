@@ -42,3 +42,34 @@ Exercise names in the source are not always reliable. Selected poses were review
 ## Full library (2026-12-15)
 
 All 1,324 GIFs from the dataset's `videos/` folder are also in `assets/exercises/library/`, with a name index (`index.json`). See `assets/exercises/library/README.md`. The 30 files above were checked byte-for-byte against the originals: all identical. The same licence conditions apply, to all 1,324 files. The library folder is in `.gitignore`: it stays on the owner's machine and is not published.
+
+## Additional exercise matches
+
+| FORM exercise | Dataset ID | Source |
+| --- | --- | --- |
+| Barbell row, close reverse grip | 0118 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0118-SzX3uzM.gif) |
+| Cable curl | 0868 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0868-G08RZcQ.gif) |
+| Cable overhead extension | 0194 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0194-2IxROQ1.gif) |
+| Close-grip dumbbell press | 1731 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1731-7jGOBF3.gif) |
+| Deadlift | 0032 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0032-ila4NZS.gif) |
+| Dips | 0814 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0814-X6C6i5Y.gif) |
+| Donkey or single-leg calf raises | 0284 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0284-u5ESqzH.gif) |
+| Flat bench press | 0025 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0025-EIeI8Vf.gif) |
+| Flat dumbbell flyes | 0308 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0308-yz9nUhF.gif) |
+| Fly machine | 0596 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0596-v3xmPAR.gif) |
+| Incline dumbbell press | 0314 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0314-ns0SIbU.gif) |
+| Incline dumbbell rows | 0327 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0327-7vG5o25.gif) |
+| Incline prone rear raise | 0326 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0326-vYk8lqw.gif) |
+| Preacher EZ curl | 1627 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1627-hacCyUv.gif) |
+| Rear pulldown, wide grip | 1325 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1325-CmEr4pM.gif) |
+| Reverse barbell lunges | 0078 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0078-VaP75jl.gif) |
+| Reverse fly machine | 0602 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0602-myfUsKf.gif) |
+| Reverse wrist curls | 1411 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1411-yzYH9pI.gif) |
+| Seated dumbbell overhead press | 0405 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0405-znQUdHY.gif) |
+| Seated hammer curl | 1678 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1678-IGtBdNT.gif) |
+| Squats | 0043 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0043-qXTaZnJ.gif) |
+| Standing barbell curl | 0031 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0031-25GPyDY.gif) |
+| Standing calf raises | 1490 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1490-6HmFgmx.gif) |
+| Wrist curls | 1412 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1412-SJAA2IQ.gif) |
+| Wrist roller | 0859 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0859-bd5b860.gif) |
+| Pulldown, close grip | 2616 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/2616-4c9BhzB.gif) |
