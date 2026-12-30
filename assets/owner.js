@@ -632,7 +632,71 @@
     });
   }
 
+  function bindCoachAccess() {
+    const selector = $('coach-access');
+    const roleForm = $('coach-role-form');
+    const accessForm = $('coach-assignment-form');
+    const roleStatus = $('coach-role-status');
+    const accessStatus = $('coach-assignment-status');
+
+    function options(id, entries, placeholder) {
+      $(id).replaceChildren(h('option', { value: '' }, placeholder), ...entries.map(entry =>
+        h('option', { value: entry.id }, fullName(entry) + (entry.contact_email ? ' · ' + entry.contact_email : ' · ' + entry.id))));
+    }
+
+    async function refreshOptions() {
+      const [coaches, members] = await Promise.all([B.listCoaches(), B.listMembers()]);
+      options('coach-account', [...members, ...coaches], 'Choose an account');
+      options('assigned-coach', coaches, 'Choose a coach');
+      options('assigned-member', members, 'Choose a member');
+    }
+
+    selector.addEventListener('toggle', () => {
+      if (selector.open) void refreshOptions().catch(() => {
+        roleStatus.textContent = 'Could not load accounts.';
+      });
+    });
+
+    roleForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = roleForm.querySelector('button');
+      button.disabled = true;
+      try {
+        const enabled = $('coach-role-action').value === 'enable';
+        await B.setCoachRole($('coach-account').value, enabled);
+        await refreshOptions();
+        void load();
+        roleStatus.textContent = enabled ? 'Coach role saved.' : 'Coach role and member access removed.';
+      } catch {
+        roleStatus.textContent = 'Could not save the role. Refresh and check the account.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    accessForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = accessForm.querySelector('button');
+      button.disabled = true;
+      try {
+        const enabled = $('coach-access-action').value === 'assign';
+        await B.setCoachAccess({
+          coach: $('assigned-coach').value,
+          member: $('assigned-member').value, enabled,
+          viewPhotos: enabled && $('coach-view-photos').checked,
+          assignProgram: enabled && $('coach-assign-program').checked
+        });
+        accessStatus.textContent = enabled ? 'Coach access saved for this member.' : 'Coach access removed for this member.';
+      } catch {
+        accessStatus.textContent = 'Could not save the assignment. Check the coach and member.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
   async function start() {
+    bindCoachAccess();
     bindAddMember();
     document.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
       state.range = Number(button.dataset.range);

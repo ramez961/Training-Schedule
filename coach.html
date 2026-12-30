@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Coach dashboard | FORM Athletic Club</title>
+  <link rel="icon" href="assets/form-mark-96.webp" type="image/webp">
+  <link rel="stylesheet" href="assets/brand.css?v=shared-header-1">
+  <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
+  <link rel="stylesheet" href="assets/app.css?v=membership-ui-1">
+  <link rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
+  <script src="assets/supabase-config.js" defer></script>
+  <script src="assets/backend.js?v=coach-1" defer></script>
+  <script src="assets/ui.js" defer></script>
+  <script src="assets/progress-photos.js?v=dashboard-ui-1" defer></script>
+  <script src="assets/coaching.js" defer></script>
+  <script src="assets/coach.js" defer></script>
+</head>
+<body data-coach-dashboard>
+  <header class="club-header">
+    <a class="club-logo" href="./"><img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup></a>
+    <button type="button" id="coach-sign-out" class="secondary" hidden>Sign out</button>
+  </header>
+  <main class="app">
+    <h1>Coach dashboard</h1>
+    <p id="coach-status" role="status">Checking access…</p>
+    <div id="coach-members" aria-label="Assigned members"></div>
+  </main>
+</body>
+</html>

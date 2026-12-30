@@ -77,6 +77,10 @@
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
+      if (!failure && data === 'coach') {
+        location.replace('coach.html');
+        return;
+      }
       if (!failure && data === 'owner') {
         location.replace('owner.html');
         return;

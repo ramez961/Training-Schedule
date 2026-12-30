@@ -15,11 +15,11 @@
   <link rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
   <script src="assets/supabase-config.js" defer></script>
-  <script src="assets/backend.js?v=add-member-1" defer></script>
+  <script src="assets/backend.js?v=coach-1" defer></script>
   <script src="assets/progress-photos.js?v=dashboard-ui-1" defer></script>
   <script src="assets/ui.js" defer></script>
   <script src="assets/coaching.js" defer></script>
-  <script src="assets/owner.js?v=add-member-1" defer></script>
+  <script src="assets/owner.js?v=coach-1" defer></script>
 </head>
 <body data-owner-dashboard aria-busy="true">
   <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -57,6 +57,30 @@
           <button type="button" class="secondary small" id="refresh">Refresh</button>
         </div>
       </div>
+
+      <details class="panel panel-wide" id="coach-access">
+        <summary>Manage coaches</summary>
+        <form class="panel-form" id="coach-role-form">
+          <label for="coach-account">Account</label>
+          <select id="coach-account" required><option value="">Choose an account</option></select>
+          <label for="coach-role-action">Role</label>
+          <select id="coach-role-action"><option value="enable">Coach</option><option value="remove">Member</option></select>
+          <button type="submit" class="secondary">Save role</button>
+          <p class="form-note" id="coach-role-status" role="status"></p>
+        </form>
+        <form class="panel-form" id="coach-assignment-form">
+          <label for="assigned-coach">Coach</label>
+          <select id="assigned-coach" required><option value="">Choose a coach</option></select>
+          <label for="assigned-member">Member</label>
+          <select id="assigned-member" required><option value="">Choose a member</option></select>
+          <label for="coach-access-action">Access</label>
+          <select id="coach-access-action"><option value="assign">Assign member</option><option value="remove">Remove access</option></select>
+          <label><input type="checkbox" id="coach-view-photos"> Allow viewing progress photos</label>
+          <label><input type="checkbox" id="coach-assign-program"> Allow changing the program</label>
+          <button type="submit" class="primary">Save assignment</button>
+          <p class="form-note" id="coach-assignment-status" role="status"></p>
+        </form>
+      </details>
 
       <section class="panel panel-wide" aria-labelledby="attention-title">
         <h2 id="attention-title">Needs attention</h2>

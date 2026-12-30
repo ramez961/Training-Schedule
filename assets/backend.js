@@ -142,6 +142,20 @@
 
       listWaitingMembers: () => pages(() => connection().rpc('form_members_waiting_for_program').order('id')),
 
+      async listCoaches() {
+        const db = connection();
+        const roles = await pages(() => db.from('user_roles').select('id,user_id').eq('role', 'coach').order('id'));
+        if (!roles.length) return [];
+        return pages(() => db.from('profiles').select('id,first_name,last_name,contact_email')
+          .in('id', roles.map(role => role.user_id)).order('id'));
+      },
+
+      setCoachRole: (coach, enabled) => rpc('form_set_coach_role', { coach_id: coach, enabled }),
+      setCoachAccess: ({ coach, member, enabled, viewPhotos, assignProgram }) =>
+        rpc('form_save_coaching_access', {
+          trainer: coach, member, enabled, view_photos: viewPhotos, assign_program: assignProgram
+        }),
+
       async listMembers() {
         const db = connection();
         const now = new Date();
@@ -160,7 +174,7 @@
         const earliest = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
         const [profiles, roles, memberships, assignments, preferences] = await Promise.all([
           pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at').order('id')),
-          pages(() => db.from('user_roles').select('id,user_id').eq('role', 'owner').order('id')),
+          pages(() => db.from('user_roles').select('id,user_id').order('id')),
           pages(() => db.from('memberships')
             .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
           pages(() => db.from('program_assignments')
@@ -229,6 +243,15 @@
         return rpc('form_set_membership_status', { period: periodId, new_status: status, reason });
       }
     };
+  }
+
+  if (document.body.hasAttribute('data-coach-dashboard')) {
+    window.FormBackend = { mode: 'live', coach: {
+      ...training,
+      isCoach: async () => (await sessionRole()) === 'coach',
+      listMembers: () => pages(() => connection().rpc('form_list_coaching_members').order('id'))
+    } };
+    return;
   }
 
   if (document.body.hasAttribute('data-owner-dashboard')) {
