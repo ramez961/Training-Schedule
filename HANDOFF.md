@@ -5,7 +5,7 @@ Last updated 2026-12-30. This replaces the 2026-12-15 version, which described p
 ## Rules from the owner: read first
 
 1. **Supabase is the backend and stays linked.** Member progress lives in its tables. Don't replace it with browser storage, and don't change the project URL, key loading or client setup without being asked.
-2. **`index.html`: ask before editing.** The owner's "don't touch index" rule was made when it was the original standalone checklist. It is now the member sign-in page, and the owner hasn't said whether the rule still applies. On 2026-12-30 the owner approved a menu change there: the menu links and the two buttons at the top of the checklist. Ask again for anything else. The original is in git history (`git show cbed185:index.html`).
+2. **`index.html`: ask before editing.** The owner's "don't touch index" rule was made when it was the original standalone checklist. It is now the member sign-in page, and the owner hasn't said whether the rule still applies. On 2026-12-30 the owner approved the bottom tabs and the reworked member screens (Today, Progress, Account) there. Ask again for anything else. The original is in git history (`git show cbed185:index.html`).
 3. **Backend work is open to Codex** for the tasks in "Backend: start here". Get the owner's yes before applying anything to the live project.
 4. **No speculative fixes.** Change only what you can show is broken, and say what you couldn't verify.
 5. **Work in the real project files**, not a separate copy.
@@ -17,7 +17,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 
 | File | Role |
 |---|---|
-| `index.html` + `signin.js` + `signin.css` | Sign-in, invite setup, the member checklist and My account. `form_access_state` picks the view. Owners and coaches are sent to their dashboards unless the URL has `?schedule=mine`. |
+| `index.html` + `signin.js` + `signin.css` | Sign-in, invite setup, and the member tabs: Today (the checklist), Progress (`#progress`) and Account (`#my-account`). Progress and Account share one template; `data-view` on `#my-account` picks which half shows. `form_access_state` picks the view. Owners and coaches are sent to their dashboards unless the URL has `?schedule=mine`. |
 | `owner.html` + `assets/owner.js` | Owner dashboard and member pages (`?member=<id>`): onboarding, membership, programs, photos, coach access. |
 | `coach.html` + `assets/coach.js` | Coach dashboard for assigned members. |
 | `reset-password.html` + `assets/reset-password.js` | Forgot-password request, and setting a new password from the emailed link. |
@@ -41,16 +41,25 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 
 ## Things that are easy to break
 
-- **Stylesheet switching:** `signin.js` turns `brand.css` off and `member-checklist.css` on in the member views. My account therefore gets its form styles from the `.member-account` rules in `app.css`.
+- **Stylesheet switching:** `signin.js` turns `brand.css` off and `member-checklist.css` on in the member views. It switches them with `media`, not `disabled`: Chrome did not reload `brand.css` after `disabled`, which left the sign-in page unstyled after signing out. Progress and Account therefore get their form styles from the `.member-account` rules in `app.css`.
 - **Never pass `null` to the browser's own `replaceChildren()`.** It prints the word "null". The `h()` helper skips empty values; `replaceChildren()` doesn't.
 - **Only today's sets can be ticked.** Other days get the `session-locked` class.
-- **Menus:** every page uses the same menu, for links between pages only. Staff see Dashboard, My training and Sign out; members see My training, My account and Sign out. Put actions such as New program on the page they affect, not in the menu.
+- **Tabs:** the main links are a `.tab-bar` in the header of every signed-in page, fixed to the bottom on phones. Members see Today, Progress and Account, with Sign out at the end of Account. Staff see Dashboard and My training, with Sign out in the header. Put actions such as New program on the page they affect, not in the tabs. Styles are in `club-header.css`.
+- **Edit training days** is in Account for members, and under the workout for staff, who have no Account tab.
+- **Injury information** stays hidden in Account until the club publishes its notice or the member has a saved note.
 - **Version tags:** when you change a script or stylesheet, update its `?v=` tag in the pages that load it.
 - **`404.html` sends old page names to the sign-in page.** `reset-password.html` is on that list, which only matters if the file is missing.
 
 ## Backend: start here
 
-The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. **The live database was not checked**, so nothing here proves what is deployed.
+The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. The live project was then checked read-only on 2026-12-30, and nothing was changed:
+
+- Every `form_*` function the site calls exists live, and none can be run without signing in.
+- **The live migration history does not match the files.** Live has 13 entries, starting at `member_calendar_controls`. The first five files (`20261215000100` to `20261215000500`) are not in it, and several shared names have different version numbers. Live also lists `temporarily_allow_owner_aal1_testing` and `admin_member_creation`, which have no file here. Reconcile this before running `supabase db push`, which could try to apply old files again.
+- The security advisor flags `public.rls_auto_enable()`, which can be called without signing in and has no file here. Review it, and remove public access if nothing needs it.
+- The advisor also notes that leaked password protection is off in Auth.
+
+
 
 ### Before changing anything
 

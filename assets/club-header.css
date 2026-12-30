@@ -45,8 +45,8 @@ main { scroll-margin-top: 140px; }
   /* Signed in: a slim header, and room for the tabs under the page. */
   body:has(.tab-bar:not([hidden])) { padding-bottom: calc(61px + env(safe-area-inset-bottom, 0px)); }
   body:has(.tab-bar:not([hidden])) .club-strip { display: none; }
-  body:has(.tab-bar:not([hidden])) .club-header { min-height: 0; padding: 8px 20px; }
-  body:has(.tab-bar:not([hidden])) .club-logo { min-height: 44px; font-size: 24px; letter-spacing: -1.6px; }
+  body:has(.tab-bar:not([hidden])) .club-header { min-height: 61px; padding: 8px 20px; }
+  body:has(.tab-bar:not([hidden])) .club-logo { font-size: 24px; letter-spacing: -1.6px; }
   body:has(.tab-bar:not([hidden])) .club-logo img { width: 24px; height: 24px; }
   body:has(.tab-bar:not([hidden])) .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
