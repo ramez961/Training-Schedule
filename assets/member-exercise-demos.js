@@ -469,9 +469,14 @@
 
   function exerciseGuide(exercise) {
     const name = exercise.name?.trim().toLowerCase();
-    const guide = paths.get(exercise.demo_reference) || localGuides.get(name);
+    const reference = exercise.demo_reference;
+    const namedGuide = localGuides.get(name);
     const cue = writtenCues.get(name);
-    return guide || (cue ? { cues: [cue] } : null);
+    if (paths.has(reference)) return paths.get(reference);
+    if (/^assets\/exercises\/[a-z0-9][a-z0-9_-]*\.gif$/i.test(reference || '')) {
+      return { image: reference, exerciseName: exercise.name, cues: namedGuide?.cues || (cue ? [cue] : []) };
+    }
+    return namedGuide || (cue ? { cues: [cue] } : null);
   }
 
   window.formExerciseGuide = exerciseGuide;
@@ -496,7 +501,7 @@
       button.className = 'reset';
       preview.append(button);
     }
-    const alt = guide.image ? guide.exerciseName + ' — © Gym visual' : '';
+    const alt = guide.image ? guide.exerciseName : '';
     if (guide.image) button.append(element('img', '', {
       src: guide.image, alt, loading: 'lazy', decoding: 'async', width: '110', height: '110'
     }), element('span', 'Tap to view'));
@@ -505,19 +510,21 @@
       dialog.querySelector('#demoTitle').textContent = exercise.name;
       image.hidden = !guide.image;
       dialog.querySelector('.demo-size').hidden = !guide.image;
-      dialog.querySelector('.demo-source').hidden = !guide.image;
+      dialog.querySelector('.demo-source').hidden = !guide.provider;
+      dialog.querySelector('#demoCues').hidden = !guide.cues.length;
       if (guide.image) image.src = guide.image;
       else image.removeAttribute('src');
       image.alt = alt;
       dialog.querySelector('#demoCueList').replaceChildren(...guide.cues.map(cue => element('li', cue)));
       dialog.querySelector('#demoCues').open = !guide.image;
-      if (guide.image) {
+      if (guide.provider) {
         dialog.querySelector('#demoSource').href = guide.url;
         dialog.querySelector('#demoTechnique').href = guide.techniqueUrl;
       }
       dialog.showModal();
     });
-    if (guide.image) preview.append(button, element('a', '© Gym visual', {
+    if (guide.image) preview.append(button);
+    if (guide.provider) preview.append(element('a', '© ' + guide.provider, {
       class: 'thumb-credit', href: 'https://gymvisual.com/', target: '_blank', rel: 'noopener noreferrer'
     }));
     return preview;

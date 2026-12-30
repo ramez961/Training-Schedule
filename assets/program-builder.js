@@ -11,22 +11,39 @@
     return h('input', { type: 'number', min: 1, max, value, required: true });
   }
 
+  function exercisePreview(exercise, open = false) {
+    const guide = window.formExerciseGuide(exercise);
+    if (!guide) return null;
+    return h('details', { class: 'builder-demo', open },
+      h('summary', {}, guide.image ? (guide.cues.length ? 'GIF and form cues' : 'Exercise GIF') : 'Form cues'),
+      guide.image && h('img', { src: guide.image, alt: guide.exerciseName, loading: 'lazy', width: 110, height: 110 }),
+      guide.provider && h('a', { href: guide.url, target: '_blank', rel: 'noopener noreferrer' }, '© ' + guide.provider),
+      guide.cues.length > 0 && h('ul', {}, guide.cues.map(cue => h('li', {}, cue))));
+  }
+
   function workoutEditor(library, container) {
     const title = h('input', { required: true, maxlength: 160 });
     const warmup = h('textarea', { rows: 2, maxlength: 2000 });
     const search = h('input', { type: 'search', placeholder: 'Search exercises', autocomplete: 'off' });
     const choice = h('select');
+    const selectedPreview = h('div');
     const add = h('button', { class: 'secondary', type: 'button' }, 'Add exercise');
     const list = h('ol', { class: 'builder-exercises' });
     const error = h('p', { class: 'form-note', role: 'status' });
     const rows = new Map();
     const workout = h('fieldset', { class: 'builder-workout' },
       h('legend', {}, 'Workout'), field('Workout name', title), field('Warmup (optional)', warmup),
-      field('Find an exercise', search), field('Exercise library', choice), add, error, list,
+      field('Find an exercise', search), field('Exercise library', choice), selectedPreview, add, error, list,
       h('button', { class: 'secondary', type: 'button', onclick: () => {
         workout.remove();
         container.querySelector('input')?.focus();
       } }, 'Remove workout'));
+
+    function showPreview() {
+      const exercise = library.find(item => item.id === choice.value);
+      const preview = exercise && exercisePreview(exercise, true);
+      selectedPreview.replaceChildren(...(preview ? [preview] : []));
+    }
 
     function showOptions() {
       const term = search.value.trim().toLowerCase();
@@ -37,8 +54,10 @@
       if (options.some(exercise => exercise.id === selected)) choice.value = selected;
       choice.disabled = !options.length;
       add.disabled = !options.length || rows.size >= 30;
+      showPreview();
     }
 
+    choice.addEventListener('change', showPreview);
     search.addEventListener('input', showOptions);
     add.addEventListener('click', () => {
       const exercise = library.find(item => item.id === choice.value);
@@ -57,12 +76,7 @@
       }
       min.addEventListener('input', validateReps);
       max.addEventListener('input', validateReps);
-      const guide = window.formExerciseGuide(exercise);
-      const preview = guide && h('details', { class: 'builder-demo' },
-        h('summary', {}, guide.image ? 'GIF and form cues' : 'Form cues'),
-        guide.image && h('img', { src: guide.image, alt: guide.exerciseName, loading: 'lazy', width: 110, height: 110 }),
-        guide.image && h('a', { href: guide.url, target: '_blank', rel: 'noopener noreferrer' }, '© ' + guide.provider),
-        h('ul', {}, guide.cues.map(cue => h('li', {}, cue))));
+      const preview = exercisePreview(exercise);
       const row = h('li', {},
         h('div', { class: 'builder-row-heading' }, h('strong', {}, exercise.name),
           h('button', { type: 'button', class: 'secondary', 'aria-label': 'Remove ' + exercise.name, onclick: () => {
