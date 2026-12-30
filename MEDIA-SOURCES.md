@@ -77,3 +77,7 @@ All 1,324 GIFs from the dataset's `videos/` folder are also in `assets/exercises
 ## Full exercise catalog
 
 The import lists all 1,324 GIF-backed exercise records at [the pinned upstream revision](https://github.com/hasaneyldrm/exercises-dataset/tree/7455efae41b330c265e7cd4b78dfa848e7ce5ebd). The app loads those GIFs from their pinned upstream paths and displays Gym visual attribution. Exercise names are from the [MIT-licensed data](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/LICENSE), copyright 2026 Hasan Emir Yıldırım. GIF reuse is covered separately by the upstream [media notice](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md).
+
+Wide-stance sumo leg press uses [Sled 45° leg wide press](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/videos/0740-tj41Nu6.gif) at its original 180 × 180 size.
+
+One-arm cable reverse uses [Gym visual animation 0231](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/videos/0231-sYCcnon.gif). The same animation ID is listed as the [single-arm reverse-grip cable pushdown](https://treeniohjelma.org/en/exercises/single-arm-reverse-grip-cable-pushdown/).

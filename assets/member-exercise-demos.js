@@ -481,6 +481,7 @@
   "Incline dumbbell press": "0314-ns0SIbU",
   "Incline dumbbell rows": "0327-7vG5o25",
   "Incline prone rear raise": "0326-vYk8lqw",
+  "One-arm cable reverse": "0231-sYCcnon",
   "Preacher EZ curl": "1627-hacCyUv",
   "Pulldown, close grip": "2616-4c9BhzB",
   "Rear pulldown, wide grip": "1325-CmEr4pM",
@@ -493,6 +494,7 @@
   "Standing barbell curl": "0031-25GPyDY",
   "Standing calf raises": "1490-6HmFgmx",
   "Wrist curls": "1412-SJAA2IQ",
+  "Wide-stance sumo leg press": "0740-tj41Nu6",
   "Wrist roller": "0859-bd5b860"
 })
     .map(([name, asset]) => [name.toLowerCase(), asset]));
