@@ -19,7 +19,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 |---|---|
 | `index.html` + `signin.js` + `signin.css` | Sign-in, invite setup, and the member tabs: Today (the checklist), Progress (`#progress`) and Account (`#my-account`). Progress and Account share one template; `data-view` on `#my-account` picks which half shows. `form_access_state` picks the view. Owners and coaches are sent to their dashboards unless the URL has `?schedule=mine`. |
 | `owner.html` + `assets/owner.js` | Four tabs, chosen by the URL hash: Home (`#home`), Members (`#members`), Programs (`#programs`) and More (`#more`: My training, coaches, sign out). Member pages use `?member=<id>`. `showView()` in `owner.js` does the switching. |
-| `coach.html` + `assets/coach.js` | Coach dashboard for assigned members. |
+| `coach.html` + `assets/coach.js` | The coach's member list, and a page per member (`?member=<id>`) with Progress, Program and Photos tabs. Program and Photos show only if the owner gave that access. |
 | `reset-password.html` + `assets/reset-password.js` | Forgot-password request, and setting a new password from the emailed link. |
 | `404.html` | Not-found page, with redirects from old page names. Uses absolute `/Training-Schedule/` paths. |
 
@@ -44,7 +44,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 - **Stylesheet switching:** `signin.js` turns `brand.css` off and `member-checklist.css` on in the member views. It switches them with `media`, not `disabled`: Chrome did not reload `brand.css` after `disabled`, which left the sign-in page unstyled after signing out. Progress and Account therefore get their form styles from the `.member-account` rules in `app.css`.
 - **Never pass `null` to the browser's own `replaceChildren()`.** It prints the word "null". The `h()` helper skips empty values; `replaceChildren()` doesn't.
 - **Only today's sets can be ticked.** Other days get the `session-locked` class.
-- **Tabs:** the main links are a `.tab-bar` in the header of every signed-in page, fixed to the bottom on phones. Members see Today, Progress and Account, with Sign out at the end of Account. The owner sees Home, Members, Programs and More, including on My training, where `signin.js` shows the owner links. Coaches see Dashboard and My training, with Sign out in the header. Put actions such as New program on the page they affect, not in the tabs. Styles are in `club-header.css`.
+- **Tabs:** the main links are a `.tab-bar` in the header of every signed-in page, fixed to the bottom on phones. Members see Today, Progress and Account, with Sign out at the end of Account. The owner sees Home, Members, Programs and More, including on My training, where `signin.js` shows the owner links. Coaches see Members and My training, with Sign out in the header. Put actions such as New program on the page they affect, not in the tabs. Styles are in `club-header.css`.
 - **Programs tab** reads `programs` and `program_exercises` directly, which the owner's existing read rules allow. It lists published programs only; there is no edit or archive function yet.
 - **Edit training days** is in Account for members, and under the workout for staff, who have no Account tab.
 - **Injury information** stays hidden in Account until the club publishes its notice or the member has a saved note.
