@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=shared-header-1">
   <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
-  <link rel="stylesheet" href="signin.css?v=shared-header-1">
+  <link rel="stylesheet" href="signin.css?v=my-program-1">
   <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=shared-header-1" media="not all">
   <link id="account-styles" rel="stylesheet" href="assets/app.css?v=dashboard-ui-1" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
@@ -24,11 +24,12 @@
   <script defer src="assets/member-schedule-planner.js"></script>
   <script defer src="assets/workout-logging.js"></script>
   <script defer src="assets/supabase-config.js"></script>
-  <script defer src="assets/backend.js?v=member-dashboard-2"></script>
+  <script defer src="assets/backend.js?v=my-program-1"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/coaching.js?v=my-program-1"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
   <script defer src="assets/account.js?v=dashboard-ui-1"></script>
-  <script defer src="signin.js?v=staff-schedule-1"></script>
+  <script defer src="signin.js?v=my-program-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -45,6 +46,7 @@
       </summary>
       <nav aria-label="Member links">
         <a href="#member-checklist">My training schedule</a>
+        <button id="choose-my-program" type="button" hidden>Choose my program</button>
         <a id="staff-dashboard-link" hidden>Back to dashboard</a>
         <a id="member-account-link" href="#my-account">My account</a>
         <button id="member-training-days" type="button">Training days</button>
@@ -246,6 +248,13 @@
         <button class="primary" type="submit">Save training days</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="my-program-dialog" class="training-days-dialog" aria-labelledby="my-program-title">
+    <div class="my-program-header">
+      <h2 id="my-program-title">Choose my program</h2>
+      <button class="reset" id="close-my-program" type="button" autofocus>Close</button>
+    </div>
+    <div id="my-program-form"></div>
   </dialog>
   <footer class="club-footer">
     <p>Your pace. Your progress.</p>

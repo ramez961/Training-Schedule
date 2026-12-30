@@ -40,6 +40,11 @@
 
   const personalSchedule = new URLSearchParams(location.search).get('schedule') === 'mine';
   let staffScheduleRole;
+  let personalProgram;
+  let personalProgramRequest;
+  const myProgramButton = byId('choose-my-program');
+  const myProgramDialog = byId('my-program-dialog');
+  const myProgramForm = byId('my-program-form');
 
   const screens = {
     service_error: ['Sign in', 'The sign-in service is unavailable.'],
@@ -78,6 +83,7 @@
 
   async function checkAccess() {
     staffScheduleRole = undefined;
+    personalProgram = undefined;
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
@@ -125,6 +131,7 @@
     if (staffScheduleRole) dashboard.href = staffScheduleRole === 'owner' ? 'owner.html' : 'coach.html';
     else dashboard.removeAttribute('href');
     byId('member-account-link').hidden = Boolean(staffScheduleRole);
+    myProgramButton.hidden = !memberReady || !personalProgram;
     const memberLayout = memberReady || accountVisible;
     byId('main').hidden = memberLayout;
     byId('brand-styles').disabled = memberLayout;
@@ -203,6 +210,9 @@
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
       if (!signal.aborted) {
+        if (staffScheduleRole === 'owner') {
+          personalProgram = { memberId, currentDays: trainingDayDefaults, today };
+        }
         showMemberChecklist(true);
       }
     } catch {
@@ -225,6 +235,26 @@
       memberMenuButton.focus();
     }
   });
+  myProgramButton.addEventListener('click', () => {
+    if (!memberReady || !personalProgram || myProgramDialog.open) return;
+    memberMenu.open = false;
+    personalProgramRequest = new AbortController();
+    myProgramDialog.showModal();
+    void window.FormCoaching.programForm(myProgramForm, window.formProgramAssignments(client), {
+      ...personalProgram,
+      today: personalProgram.today(),
+      signal: personalProgramRequest.signal,
+      buttonLabel: 'Save my program',
+      onSaved: checkAccess
+    });
+  });
+  byId('close-my-program').addEventListener('click', () => myProgramDialog.close());
+  myProgramDialog.addEventListener('close', () => {
+    personalProgramRequest?.abort();
+    myProgramForm.replaceChildren();
+    if (!memberMenu.hidden) memberMenuButton.focus();
+  });
+
   async function openTrainingDays() {
     memberMenu.open = false;
     trainingDaysStatus.textContent = 'Loading training days…';

@@ -84,6 +84,16 @@
     };
   }
 
+  function programAssignments(connection) {
+    return {
+      listPrograms: memberId => pages(() => connection().rpc('form_list_coaching_programs', { target_member: memberId }).order('title').order('id')),
+      assignProgram: ({ memberId, programId, startDay, weekdays }) => read(connection().rpc('form_assign_coaching_program', {
+        target_member: memberId, target_program: programId, start_day: startDay, weekdays
+      }))
+    };
+  }
+
+  window.formProgramAssignments = client => programAssignments(() => client);
   window.formRecordBackend = records;
   window.formMemberAccount = memberAccount;
   if (document.body.hasAttribute('data-member-signin')) return;
@@ -118,10 +128,7 @@
   const training = {
     listTrainingProgress,
     listPersonalRecords: memberId => records(connection()).list(memberId),
-    listPrograms: memberId => pages(() => connection().rpc('form_list_coaching_programs', { target_member: memberId }).order('title').order('id')),
-    assignProgram: ({ memberId, programId, startDay, weekdays }) => rpc('form_assign_coaching_program', {
-      target_member: memberId, target_program: programId, start_day: startDay, weekdays
-    }),
+    ...programAssignments(connection),
     photos: memberId => photos(connection(), memberId),
     signOut
   };

@@ -67,7 +67,7 @@
     return error?.message || 'The program could not be saved. Try again.';
   }
 
-  async function programForm(root, backend, { memberId, currentDays, today, signal, onSaved }) {
+  async function programForm(root, backend, { memberId, currentDays, today, signal, onSaved, buttonLabel = 'Assign program' }) {
     const status = h('p', { role: 'status', class: 'form-note' }, 'Loading published programs…');
     root.replaceChildren(status);
     try {
@@ -86,7 +86,7 @@
         type: 'checkbox', value: String(index + 1),
         checked: (currentDays?.length ? currentDays : [1, 2, 4, 5, 6]).includes(index + 1)
       }));
-      const button = h('button', { type: 'submit', class: 'primary' }, 'Assign program');
+      const button = h('button', { type: 'submit', class: 'primary' }, buttonLabel);
       const form = h('form', { class: 'panel-form' },
         h('label', { for: choice.id }, 'Published program'), choice,
         h('label', { for: starts.id }, 'First training day'), starts,
