@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FORM">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#142033">
   <title>Sign in | FORM Athletic Club</title>
@@ -13,23 +17,23 @@
   <!-- Open the CDN and Supabase connections while the page is still parsing. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
-  <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=shared-header-1">
-  <link rel="stylesheet" href="assets/club-header.css?v=owner-tabs-1">
+  <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=app-1">
+  <link rel="stylesheet" href="assets/club-header.css?v=app-1">
   <link rel="stylesheet" href="signin.css?v=tabs-1">
   <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=tabs-1" media="not all">
-  <link id="account-styles" rel="stylesheet" href="assets/app.css?v=coach-list-1" media="not all">
+  <link id="account-styles" rel="stylesheet" href="assets/app.css?v=app-1" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js?v=exercise-matches-1"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
   <script defer src="assets/workout-logging.js?v=tabs-1"></script>
   <script defer src="assets/supabase-config.js"></script>
-  <script defer src="assets/backend.js?v=owner-tabs-1"></script>
+  <script defer src="assets/backend.js?v=app-1"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/coaching.js?v=my-program-1"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
   <script defer src="assets/account.js?v=tabs-1"></script>
-  <script defer src="signin.js?v=owner-tabs-1"></script>
+  <script defer src="signin.js?v=app-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>

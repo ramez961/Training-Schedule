@@ -39,6 +39,8 @@
   let waitingForProgram = false;
   let waitingProgramStart = null;
   let pollingProgram = false;
+  let checklistToday;
+  let checklistDay;
   const trainingDaysDialog = byId('training-days-dialog');
   const trainingDaysForm = byId('training-days-form');
   const trainingDaysStatus = byId('training-days-status');
@@ -91,6 +93,7 @@
     show('checking');
     try {
       const { data, error: failure } = await client.rpc('form_access_state');
+      if (!failure) window.formSession.keepForRole(data);
       if (!failure && (data === 'owner' || data === 'coach')) {
         if (!personalSchedule) {
           location.replace(data === 'owner' ? 'owner.html' : 'coach.html');
@@ -229,6 +232,8 @@
       if (signal.aborted) return;
       if (!assignment?.program?.workouts.length) throw new Error('Program unavailable');
       const today = () => assignmentDay(new Date(), assignment.training_time_zone);
+      checklistToday = today;
+      checklistDay = today();
       trainingDayDefaults = assignment.days.map(day => day.iso_weekday);
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
@@ -343,6 +348,12 @@
     }
   }, 30000);
 
+  // An app can stay open overnight. Coming back on a new day loads that day's workout.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !memberReady || document.querySelector('dialog[open]') || !accountView.hidden) return;
+    if (checklistToday() !== checklistDay) void checkAccess();
+  });
+
   function setError(message) {
     error.textContent = message;
     error.hidden = !message;
@@ -444,7 +455,7 @@
     try {
       client = window.supabase.createClient(projectUrl, key, {
         auth: {
-          storage: sessionStorage,
+          storage: window.formSession.storage,
           storageKey: 'form:auth',
           detectSessionInUrl: false
         }
@@ -486,6 +497,8 @@
     setError('');
     try {
       if (inviteToken) {
+        // Until the password is set, this sign-in belongs to this tab only.
+        window.formSession.keepOnDevice(false);
         const { data, error: failure } = await client.auth.verifyOtp({ token_hash: inviteToken, type: 'invite' });
         if (failure || !data.session) {
           setError(failure?.code === 'otp_expired'

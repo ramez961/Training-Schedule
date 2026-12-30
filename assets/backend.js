@@ -7,6 +7,33 @@
   const projectUrl = 'https://bpzyecaavzdfxxceqwwh.supabase.co';
   const photoBucket = 'form-progress-photos';
 
+  // Members and coaches stay signed in on this device. The owner's sign-in lasts only as long as the tab.
+  // A session is always written back to wherever it is already kept.
+  const authKey = 'form:auth';
+  const deviceStore = () => { try { return window.localStorage; } catch { return null; } };
+  const authStore = key => sessionStorage.getItem(key) === null && deviceStore()?.getItem(key) != null ? deviceStore() : sessionStorage;
+  window.formSession = {
+    storage: {
+      getItem: key => authStore(key).getItem(key),
+      setItem: (key, value) => authStore(key).setItem(key, value),
+      removeItem: key => authStore(key).removeItem(key)
+    },
+    keepOnDevice(keep) {
+      const from = authStore(authKey);
+      const to = keep ? deviceStore() : sessionStorage;
+      const value = from.getItem(authKey);
+      if (!to || from === to || value === null) return;
+      try {
+        to.setItem(authKey, value);
+        from.removeItem(authKey);
+      } catch { /* Device storage is full or blocked: the session stays with the tab. */ }
+    },
+    keepForRole(role) {
+      if (['owner', 'owner_mfa_required'].includes(role)) this.keepOnDevice(false);
+      else if (['active', 'renewal_required', 'coach'].includes(role)) this.keepOnDevice(true);
+    }
+  };
+
   async function read(query) {
     const { data, error } = await query;
     if (error) throw error;
@@ -104,7 +131,7 @@
       const key = window.formSupabasePublishableKey;
       if (!window.supabase?.createClient || !key) throw new Error('Could not load the sign-in service.');
       client = window.supabase.createClient(projectUrl, key, {
-        auth: { storage: sessionStorage, storageKey: 'form:auth', detectSessionInUrl: false }
+        auth: { storage: window.formSession.storage, storageKey: authKey, detectSessionInUrl: false }
       });
     }
     return client;
@@ -115,7 +142,10 @@
 
   async function sessionRole() {
     const { session } = await read(connection().auth.getSession());
-    return session ? rpc('form_access_state') : 'signed_out';
+    if (!session) return 'signed_out';
+    const role = await rpc('form_access_state');
+    window.formSession.keepForRole(role);
+    return role;
   }
 
   function listTrainingProgress(memberId, sinceDay) {

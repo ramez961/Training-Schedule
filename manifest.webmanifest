@@ -1,0 +1,16 @@
+{
+  "name": "FORM Athletic Club",
+  "short_name": "FORM",
+  "description": "Your training, progress and membership at FORM Athletic Club.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9fffe",
+  "theme_color": "#0b1322",
+  "icons": [
+    { "src": "assets/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

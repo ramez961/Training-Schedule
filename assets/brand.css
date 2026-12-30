@@ -40,7 +40,7 @@ a, button, input, select, summary { touch-action: manipulation; }
   max-width: 1060px; margin: auto; padding: 25px 32px 32px; border-top: 1px solid var(--line);
 }
 .club-footer p { margin: 0; font-size: 12px; color: var(--ink); }
-.club-footer small { margin-left: auto; font-size: 10px; color: var(--muted); }
+.club-footer small { margin-left: auto; font-size: 12px; color: var(--muted); }
 
 /* Sign-in card, styled like the checklist's dialogs */
 .layout {
@@ -57,7 +57,7 @@ a, button, input, select, summary { touch-action: manipulation; }
   background: #fff;
 }
 /* Eyebrow line, as on the checklist */
-.accent { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 10px; font-weight: 700; letter-spacing: 1.6px; }
+.accent { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 12px; font-weight: 700; letter-spacing: 1.6px; }
 .accent::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .accent::after { content: 'YOUR TRAINING COMPANION'; }
 h1 {
