@@ -128,6 +128,7 @@
       data.push({ value, label: startLabel, detail: bucket === 1 ? formatDate(start) : `Week of ${startLabel}` });
     }
     $('workouts-chart-title').textContent = bucket === 1 ? 'Workouts completed per day' : 'Workouts completed per week';
+    $('workouts-chart-note').textContent = `All members, last ${state.range} days. Hover or tap a column for the exact count.`;
     charts.push(columnChart($('workouts-chart'), { data, title: 'Workouts completed' }));
 
     // Payments by month, last 6 months (current month so far).

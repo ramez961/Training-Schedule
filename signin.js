@@ -6,6 +6,11 @@
   const form = byId('sign-in');
   const inviteForm = byId('invite-setup');
   const setupKey = 'form:member-setup';
+  const forgotPassword = document.createElement('a');
+  forgotPassword.className = 'text-link';
+  forgotPassword.href = 'reset-password.html';
+  forgotPassword.textContent = 'Forgot your password?';
+  form.append(forgotPassword);
   let inviteToken;
   const retry = byId('retry');
   const signOut = byId('sign-out');

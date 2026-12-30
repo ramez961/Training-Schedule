@@ -34,3 +34,12 @@ dialog{width:calc(100% - 30px);max-width:460px;max-height:88dvh;overflow:auto;bo
 .session-locked .set { cursor: not-allowed; }
 .session-locked .set[aria-pressed=false] { background: var(--surface); border-color: var(--line); color: var(--muted); }
 .session-locked .set[aria-pressed=false]:before { border-color: #b9c0c9; }
+
+/* Phones: one-line title so the workout shows sooner. */
+@media (max-width: 600px) {
+  #member-checklist { padding-top: 22px; }
+  #member-checklist h1 { font-size: 26px; letter-spacing: -1.2px; margin: 10px 0 8px; }
+  #member-checklist h1 br { display: none; }
+  #member-checklist h1 em { display: inline-block; margin-left: .25em; }
+  #member-checklist .learn-note { margin-bottom: 16px; }
+}
