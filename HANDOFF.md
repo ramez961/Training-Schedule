@@ -141,6 +141,10 @@ The link on the sign-in card is added by `signin.js`, because `index.html` was n
 - **GIF licence:** `MEDIA-SOURCES.md` says to confirm Gym visual's permission before publishing its media.
 - **GIF library:** all 1,324 originals are in `assets/exercises/library/` on the owner's machine only (gitignored). To use one, copy it into `assets/exercises/` and point the code at the copy.
 
+## Android test app
+
+`android/` is a small app that shows the live site full screen; it has no features or data of its own. It opens outside links in the phone's browser, supports choosing or taking progress photos, and shows a "Can't connect" screen offline. `android/build.ps1` builds it with JDK 17 and Android build-tools and platform 35 (no Gradle). The APK (`android/build/`) and its test key (`android/signing/`) are gitignored; keep the key so new test builds install over old ones. Site changes show up without a new APK. It hasn't been run on a phone yet, and a Play Store release needs its own key and package name.
+
 ## Previewing
 
 The machine has no Node or Python. Serve the project folder over HTTP with a small PowerShell `HttpListener` script. Signing in from a local page uses the **live** Supabase project, so any changes there are real. To check layout without live data, replace `window.FormBackend` with sample functions in the browser. Check at about 1200px and 375px wide.

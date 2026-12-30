@@ -2,3 +2,7 @@
 
 # Full exercise GIF library (127 MB, Gym visual licence) - kept local only
 /assets/exercises/library/
+
+# Android test app: build output and its test signing key
+/android/build/
+/android/signing/
