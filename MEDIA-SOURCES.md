@@ -73,3 +73,7 @@ All 1,324 GIFs from the dataset's `videos/` folder are also in `assets/exercises
 | Wrist curls | 1412 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/1412-SJAA2IQ.gif) |
 | Wrist roller | 0859 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/0859-bd5b860.gif) |
 | Pulldown, close grip | 2616 | [Dataset GIF](https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/2616-4c9BhzB.gif) |
+
+## Full exercise catalog
+
+The import lists all 1,324 GIF-backed exercise records at [the pinned upstream revision](https://github.com/hasaneyldrm/exercises-dataset/tree/7455efae41b330c265e7cd4b78dfa848e7ce5ebd). The app loads those GIFs from their pinned upstream paths and displays Gym visual attribution. Exercise names are from the [MIT-licensed data](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/LICENSE), copyright 2026 Hasan Emir Yıldırım. GIF reuse is covered separately by the upstream [media notice](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md).

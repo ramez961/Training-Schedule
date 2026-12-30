@@ -28,7 +28,11 @@
     }
 
     const byNumber = new Map();
+    const exerciseDemos = new Map();
     for (const exercise of assignment.program.workouts) {
+      for (const entry of [exercise.exercise, exercise.alternative]) {
+        if (entry?.demo_reference) exerciseDemos.set(entry.id, entry.demo_reference);
+      }
       const entries = byNumber.get(exercise.workout_number) || [];
       entries.push(exercise);
       byNumber.set(exercise.workout_number, entries);
@@ -211,7 +215,9 @@
         const weight = byId('weight-' + index);
         weight.value = weights.get(exercise.prescription_id) ?? (existing ? `${existing.load} ${existing.load_unit}` : '');
         weight.readOnly = !byNumber.get(workout.number)?.some(entry => entry.id === exercise.prescription_id);
-        const preview = window.formExercisePreview(exercise, demoDialog);
+        const preview = window.formExercisePreview({
+          ...exercise, demo_reference: exercise.demo_reference || exerciseDemos.get(exercise.exercise_id)
+        }, demoDialog);
         if (preview) byId('exercise-' + index).append(preview);
       });
       updateChecks();

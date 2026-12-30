@@ -18,7 +18,8 @@
       h('summary', {}, guide.image ? (guide.cues.length ? 'GIF and form cues' : 'Exercise GIF') : 'Form cues'),
       guide.image && h('img', { src: guide.image, alt: guide.exerciseName, loading: 'lazy', width: 110, height: 110 }),
       guide.provider && h('a', { href: guide.url, target: '_blank', rel: 'noopener noreferrer' }, '© ' + guide.provider),
-      guide.cues.length > 0 && h('ul', {}, guide.cues.map(cue => h('li', {}, cue))));
+      guide.cues.length > 0 && h('ul', {}, guide.cues.map(cue => h('li', {}, cue))),
+      guide.externalDemo && h('a', { href: guide.externalDemo, target: '_blank', rel: 'noopener noreferrer' }, 'Watch exercise demonstration ↗'));
   }
 
   function workoutEditor(library, container) {

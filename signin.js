@@ -189,7 +189,8 @@
           .select(`id, program_id, starts_on, ends_before, training_time_zone, is_standard_fallback, days:training_days(iso_weekday),
             program:programs(title, notes, workouts:program_exercises(
               id, workout_number, position, workout_title, warmup, sets, reps_min, reps_max,
-              notes, exercise:exercises!program_exercises_exercise_id_fkey(id, name, demo_reference)
+              notes, exercise:exercises!program_exercises_exercise_id_fkey(id, name, demo_reference),
+              alternative:exercises!program_exercises_alternative_exercise_id_fkey(id, demo_reference)
             ))`)
           .eq('member_id', memberId)
           .lte('starts_on', latest)

@@ -497,11 +497,34 @@
 })
     .map(([name, asset]) => [name.toLowerCase(), asset]));
 
+  const externalDemos = new Map(Object.entries({
+  "Barbell rear shrugs": "https://www.muscleandstrength.com/exercises/behind-the-back-barbell-shrug.html",
+  "Cable row, medium grip": "https://www.youtube.com/watch?v=ASQh5zTo5QM",
+  "One-arm cable reverse": "https://www.youtube.com/watch?v=nt7YrUb5Y2I",
+  "Rotary behind": "https://www.youtube.com/watch?v=FCkdUuz-X3I",
+  "Rotary hip side": "https://www.youtube.com/watch?v=FCkdUuz-X3I",
+  "Wide-stance front squat": "https://www.muscleandstrength.com/exercises/wide-stance-front-squat",
+  "Wide-stance sumo leg press": "https://www.youtube.com/watch?v=-GQmMVFQLSw"
+})
+    .map(([name, url]) => [name.toLowerCase(), url]));
+
+  const datasetRevision = '7455efae41b330c265e7cd4b78dfa848e7ce5ebd';
+  function datasetGuide(asset, exercise, cues) {
+    const file = datasetRevision + '/videos/' + asset + '.gif';
+    return {
+      image: 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/' + file,
+      url: 'https://github.com/hasaneyldrm/exercises-dataset/blob/' + file,
+      exerciseName: exercise.name, provider: 'Gym visual', cues
+    };
+  }
+
   function exerciseGuide(exercise) {
     const name = exercise.name?.trim().toLowerCase();
     const reference = exercise.demo_reference;
     const namedGuide = localGuides.get(name);
     const cue = writtenCues.get(name);
+    const imported = /^gymvisual:([0-9]+-[A-Za-z0-9]+)$/.exec(reference || '');
+    if (imported) return datasetGuide(imported[1], exercise, namedGuide?.cues || (cue ? [cue] : []));
     if (paths.has(reference)) return paths.get(reference);
     if (/^assets\/exercises\/[a-z0-9][a-z0-9_-]*\.gif$/i.test(reference || '')) {
       return { image: reference, exerciseName: exercise.name, cues: namedGuide?.cues || (cue ? [cue] : []) };
@@ -512,7 +535,7 @@
       return { image: 'assets/exercises/' + file, exerciseName: exercise.name, provider: 'Gym visual',
         url: "https://github.com/hasaneyldrm/exercises-dataset/blob/main/videos/" + datasetAsset + '.gif', cues: cue ? [cue] : [] };
     }
-    return namedGuide || (cue ? { cues: [cue] } : null);
+    return namedGuide || (cue ? { cues: [cue], externalDemo: externalDemos.get(name) } : null);
   }
 
   window.formExerciseGuide = exerciseGuide;
@@ -547,6 +570,10 @@
       image.hidden = !guide.image;
       dialog.querySelector('.demo-size').hidden = !guide.image;
       dialog.querySelector('.demo-source').hidden = !guide.provider;
+      const external = dialog.querySelector('#demoExternal');
+      external.hidden = !guide.externalDemo;
+      if (guide.externalDemo) external.href = guide.externalDemo;
+      else external.removeAttribute('href');
       dialog.querySelector('#demoCues').hidden = !guide.cues.length;
       if (guide.image) image.src = guide.image;
       else image.removeAttribute('src');
