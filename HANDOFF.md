@@ -8,7 +8,7 @@ Last updated 2026-12-30. This replaces the 2026-12-15 version, which described p
 2. **`index.html`: ask before editing.** The owner's "don't touch index" rule was made when it was the original standalone checklist. It is now the member sign-in page, and the owner hasn't said whether the rule still applies. On 2026-12-30 the owner approved the bottom tabs and the reworked member screens (Today, Progress, Account) there. Ask again for anything else. The original is in git history (`git show cbed185:index.html`).
 3. **Backend work is open to Codex** for the tasks in "Backend: start here". Get the owner's yes before applying anything to the live project.
 4. **No speculative fixes.** Change only what you can show is broken, and say what you couldn't verify.
-5. **Work in the real project files**, not a separate copy.
+5. **Work in the real project files** on `main` only. Use the Supabase connector or approved APIs for email setup. The owner requested no PC control.
 6. The owner commits, usually as "opt". Don't commit unless asked.
 
 ## Pages
@@ -37,7 +37,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 | `assets/supabase-config.js` | Publishable key. |
 | `assets/brand.css`, `club-header.css`, `app.css` | Shared brand, header, and dashboard/account styles. |
 | `assets/member-checklist.css` | Checklist styles. |
-| `supabase/` | Migrations, the `add-member` Edge Function, and review notes in `README.md`, which is out of date about owner two-step sign-in and trainers. |
+| `supabase/` | Migrations, the `add-member` and `member-access` Edge Functions, email templates, and review notes in `README.md`, which is out of date about owner two-step sign-in and trainers. |
 
 ## Things that are easy to break
 
@@ -56,7 +56,7 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 
 ## Backend: start here
 
-The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. The live project was then checked read-only on 2026-12-30, and nothing was changed:
+The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. The initial read-only review on 2026-12-30 found the following. The later member reset is documented under Setup emails and password resets.
 
 - Every `form_*` function the site calls exists live, and none can be run without signing in.
 - **The live migration history does not match the files.** Live has 13 entries, starting at `member_calendar_controls`. The first five files (`20261215000100` to `20261215000500`) are not in it, and several shared names have different version numbers. Live also lists `temporarily_allow_owner_aal1_testing` and `admin_member_creation`, which have no file here. Reconcile this before running `supabase db push`, which could try to apply old files again.
@@ -113,13 +113,13 @@ The Edge Function `add-member` creates a setup link for a new member. It accepts
 
 ### Work to do, in order
 
-1. **Emails:** finish the Supabase settings in the next section.
+1. **Email delivery** is blocked. Confirm a sending domain and configure SMTP as described below.
 2. **Access tests** on a test project, by calling the API directly and not only through the pages:
    - an expired member and a suspended member, each with a session that is still open
    - a coach with an assigned member and an unassigned one, then after access is removed
    - one member trying to read another member's profile, workouts, health notes and photos
    - a member trying to change roles or memberships
-3. **Full member test:** add member, open the setup link, record a payment, assign a program, tick sets, reload. Then use **Correct** on the payment. That button is new and hasn't been used on live data.
+3. **Full member test:** Account creation and sign-in via a copied link worked. With test data, verify payment, program assignment, saved sets after reload and **Correct** on the payment.
 4. **Injury form:** it stays off until `form_private.current_assessment_notice()` returns approved text. The owner must supply the wording. Add it with a version in a new migration.
 5. **Body measurements:** the `measurements` table already has weight, body fat, chest, waist, hips, arms and thighs, with member read and write rules. This looks like site work only. Coaches can't see measurements.
 6. **Editing a program:** add a function that publishes a new version linked by `previous_version_id`, and decide how members on the old version move over. `form_assign_coaching_program` already ends the old assignment and keeps past workouts, but refuses a start date that clashes with existing workouts.
@@ -131,12 +131,19 @@ The Edge Function `add-member` creates a setup link for a new member. It accepts
 - **`member-access`** (deployed 2026-12-30) is owner-only. It emails a member a link, or returns a one-time token for the owner to share (`send: "link"`). Unconfirmed accounts get an invite, others a password reset. It refuses the owner account and writes to `audit_logs`. The buttons are on a member's Profile tab.
 - **`reset-password.html`** handles every link as `#token_hash=...&type=invite|recovery`. The token is used only when the form is submitted, so mail scanners can't use it up. It still accepts Supabase's default links, and `signin.js` forwards any that land on the sign-in page. Old `#invite=` links also still work.
 
-**Still needed in the Supabase dashboard** (on 2026-12-30 the logs showed Site URL as `http://localhost:3000`, which is why email links opened a dead local page):
+### Live onboarding check, 2026-12-30
 
-1. **Authentication > URL Configuration:** Site URL `https://ramez961.github.io/Training-Schedule/`, and Redirect URL `https://ramez961.github.io/Training-Schedule/reset-password.html`.
-2. **Authentication > Emails > SMTP:** a real sending account with the sender name FORM Athletic Club. Supabase's built-in email only delivers to the project's own team.
-3. **Authentication > Emails > Templates:** paste `supabase/email-templates/invite.html` into Invite user (subject: Set up your FORM account) and `recovery.html` into Reset password (subject: Reset your FORM password).
-4. **Test** with a real member: add, open the email, set a password, sign in, then reset it.
+- The owner approved a fresh start for one member. The old login, profile, membership, assignment and five training days were removed. Two membership audit entries remain. The owner re-added the member through **Members > Add member**. Keep the new account.
+- Both invitation attempts failed before delivery. Supabase Auth and Edge Function logs showed HTTP 429 (`over_email_send_rate_limit`). The audit entry is written before sending, so it proves only an attempt. Check Auth logs for `/invite` and function logs for `Password email failed`.
+- **Working fallback** — open the member's Profile, choose **Copy link instead** and share privately with that member. The account was confirmed and a password sign-in succeeded after a link was generated. A failed email does not require another account.
+- The owner reported saving the Site URL `https://ramez961.github.io/Training-Schedule/` and allowed redirect `https://ramez961.github.io/Training-Schedule/reset-password.html`. The deployed function requests that redirect and the page returned HTTP 200. The live Auth settings and the destination of a delivered email still need verification.
+
+### Next steps for email delivery
+
+1. Ask whether the club controls a sending domain and its DNS. [Resend](https://resend.com/docs/send-with-supabase-smtp) was discussed but has not been connected. Its [free transactional quota](https://resend.com/docs/knowledge-base/account-quotas-and-limits) was 100 emails per day and 3,000 per month at review.
+2. With owner approval, verify the domain and configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase Authentication > Emails. Use FORM Athletic Club and an address on the verified domain. Review Auth rate limits separately. The built-in sender restricts recipients to project team members. The current connector cannot edit Auth settings. Use the dashboard manually or an authorized Management API connection. Keep secrets out of chat, frontend files and git.
+3. Check the live Invite user and Reset password templates against `supabase/email-templates/invite.html` and `recovery.html`. Their presence in git does not confirm installation.
+4. With an approved test inbox outside the project team, verify receipt, the hosted FORM destination, password setup, sign-in and password recovery. Check the inbox and logs before marking delivery fixed.
 
 ## Open items
 

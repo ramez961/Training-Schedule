@@ -20,13 +20,13 @@
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=password-1">
   <link rel="stylesheet" href="assets/club-header.css?v=app-1">
   <link rel="stylesheet" href="signin.css?v=tabs-1">
-  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=tabs-1" media="not all">
+  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=skip-2" media="not all">
   <link id="account-styles" rel="stylesheet" href="assets/app.css?v=password-1" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js?v=exercise-matches-1"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
-  <script defer src="assets/workout-logging.js?v=tabs-1"></script>
+  <script defer src="assets/workout-logging.js?v=skip-2"></script>
   <script defer src="assets/supabase-config.js"></script>
   <script defer src="assets/backend.js?v=password-1"></script>
   <script defer src="assets/ui.js"></script>
@@ -190,12 +190,13 @@
   </template>
   <template id="checklist-template">
 <h1>Your program</h1><p class="intro">FORM five-day program</p>
-<div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><button type="button" class="go-today" id="goToday">Today</button></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
+<div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><button type="button" class="go-today" id="goToday">Today</button></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="calendar-tools"><button type="button" class="reset skip-action" id="skipToday" aria-describedby="skipReason" disabled>Skip today</button><span id="skipReason" role="status"></span></div>
+<div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
 <p id="rest" class="rest" hidden>Today is a rest day. Your workouts are ready below.</p>
 <section id="session" role="tabpanel" tabindex="0"></section>
 <p class="learn-note"></p>
 <div class="notes"><details><summary>Training notes</summary><p><b>Effort:</b> Leave 1–2 reps in reserve on most sets.</p><p><b>Rest:</b> 2–3 minutes for compound lifts; 60–120 seconds for isolation work.</p><p><b>Progression:</b> Reach the top of the rep range on every set with clean technique, then increase weight slightly.</p><p><b>Shoulder:</b> Use comfortable ranges. Stop movements that reproduce pain; have persistent symptoms assessed by a physiotherapist.</p></details></div>
-<div class="bottom"><p class="saved" id="saveNote">Weights save to your account. Reset clears checks only.</p><div class="workout-actions"><button type="button" class="reset" id="skipToday">Skip today</button><button type="button" class="reset" id="reset">Reset this workout</button></div></div>
+<div class="bottom"><p class="saved" id="saveNote">Weights save to your account. Reset clears checks only.</p><div class="workout-actions"><button type="button" class="reset" id="reset">Reset this workout</button></div></div>
 <div class="program-actions" id="program-actions" hidden><button type="button" class="reset" id="change-program" hidden>Change program</button><button type="button" class="reset" data-edit-training-days>Edit training days</button></div>
 
 <p id="checklist-status" class="checklist-status" role="status" hidden></p>
