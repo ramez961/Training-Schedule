@@ -81,7 +81,7 @@
     return [
       { id: 'active', label: 'Active members', value: activeNow, prev: count(m => isActive(m, from)), upGood: true, filter: 'active' },
       { id: 'expiring', label: 'Expiring in 7 days', value: count(m => membershipStatus(m.memberships, now).key === 'expiring'), note: 'Renew before access ends', filter: 'expiring' },
-      { id: 'ended', label: `Ended, last ${state.range} days`, value: count(m => endedBetween(m, from, now)), prev: count(m => endedBetween(m, prevFrom, from)), upGood: false, filter: 'ended' },
+      { id: 'ended', label: `Ended, last ${state.range} days`, value: count(m => endedBetween(m, from, now)), prev: count(m => endedBetween(m, prevFrom, from)), upGood: false, filter: 'ended-range' },
       { id: 'new', label: `New members, last ${state.range} days`, value: count(m => m.memberships.length && firstStart(m) >= from && firstStart(m) < now), prev: count(m => m.memberships.length && firstStart(m) >= prevFrom && firstStart(m) < from), upGood: true },
       { id: 'revenue', label: `Payments, last ${state.range} days`, text: moneyText(revenue), value: revenue[mainCurrency] || 0, prev: revenuePrev[mainCurrency] || 0, upGood: true, money: mainCurrency },
       { id: 'workouts', label: `Workouts completed, last ${state.range} days`, value: workoutsIn(from, now + 1).length, prev: workoutsIn(prevFrom, from).length, upGood: true },
@@ -175,22 +175,32 @@
     const now = Date.now();
     const rows = state.members.map(m => ({ m, status: membershipStatus(m.memberships, now) }))
       .filter(({ status }) => status.key === 'expiring' || (status.key === 'ended' && now - status.coveredUntil <= 14 * DAY))
-      .sort((a, b) => a.status.coveredUntil - b.status.coveredUntil)
-      .slice(0, 6);
+      .sort((a, b) => a.status.coveredUntil - b.status.coveredUntil);
+    const shownRows = state.allAttention ? rows : rows.slice(0, 6);
     const list = $('attention');
     if (!rows.length && !requests.length) {
       list.replaceChildren(h('li', { class: 'empty' }, 'Nothing needs attention.'));
       return;
     }
-    list.replaceChildren(...requests, ...rows.map(({ m, status }) => h('li', {},
+    list.replaceChildren(...requests, ...shownRows.map(({ m, status }) => h('li', {},
       h('a', { class: 'name-link', href: memberUrl(m.id) }, fullName(m)),
       statusBadge(status),
       h('span', { class: 'muted' }, `${status.key === 'ended' ? 'Ended' : 'Ends'} ${relativeDays(lastAccessDay(new Date(status.coveredUntil).toISOString()))}`),
       h('a', { class: 'secondary small', href: memberUrl(m.id, '#renew-title') }, 'Renew'))));
+    if (rows.length > 6) {
+      list.append(h('li', { class: 'attention-more' }, h('button', {
+        type: 'button', class: 'secondary small', 'aria-expanded': String(Boolean(state.allAttention)),
+        onclick: () => {
+          state.allAttention = !state.allAttention;
+          renderAttention();
+          list.querySelector('.attention-more button')?.focus();
+        }
+      }, state.allAttention ? 'Show fewer' : `Show all ${rows.length} memberships`)));
+    }
   }
 
   // ---- Members table -----------------------------------------------------
-  const ORDER = { expiring: 0, ended: 1, suspended: 2, active: 3, upcoming: 4, none: 5 };
+  const ORDER = { expiring: 0, ended: 1, suspended: 2, active: 3, upcoming: 4, cancelled: 5, none: 6 };
   function memberRows() {
     const now = Date.now();
     const since30 = now - 30 * DAY;
@@ -210,8 +220,14 @@
     const filters = [
       ['all', 'All', rows.length], ['active', 'Active', (counts.active || 0) + (counts.expiring || 0)],
       ['expiring', 'Expiring soon', counts.expiring || 0], ['ended', 'Ended', counts.ended || 0],
-      ['none', 'Suspended or none', (counts.none || 0) + (counts.upcoming || 0) + (counts.suspended || 0)]
+      ['none', 'Suspended, cancelled or none', (counts.none || 0) + (counts.upcoming || 0) + (counts.suspended || 0) + (counts.cancelled || 0)]
     ];
+    // Opened from the "Ended" tile, so the list matches the number on it.
+    const rangeStart = dateOffset(new Date(), 1 - state.range).getTime();
+    const endedInRange = r => endedBetween(r.m, rangeStart, Date.now());
+    if (state.filter === 'ended-range') {
+      filters.push(['ended-range', `Ended, last ${state.range} days`, rows.filter(endedInRange).length]);
+    }
     $('member-filters').replaceChildren(...filters.map(([key, label, n]) => h('button', {
       type: 'button', class: 'chip', 'aria-pressed': String(state.filter === key),
       onclick: () => { state.filter = key; renderMembers(); }
@@ -220,8 +236,8 @@
     const q = state.query.trim().toLowerCase();
     const shown = rows.filter(r => {
       const k = r.status.key;
-      const match = state.filter === 'all' || (state.filter === 'active' ? ['active', 'expiring'].includes(k)
-        : state.filter === 'none' ? ['none', 'upcoming', 'suspended'].includes(k) : k === state.filter);
+      const match = state.filter === 'ended-range' ? endedInRange(r) : state.filter === 'all' || (state.filter === 'active' ? ['active', 'expiring'].includes(k)
+        : state.filter === 'none' ? ['none', 'upcoming', 'suspended', 'cancelled'].includes(k) : k === state.filter);
       return match && (!q || r.name.toLowerCase().includes(q) || (r.m.contact_email || '').toLowerCase().includes(q));
     }).sort((a, b) => {
       if (state.sort === 'name') return a.name.localeCompare(b.name);
@@ -280,8 +296,9 @@
   function statusLine(status) {
     const last = iso => formatDate(lastAccessDay(iso));
     if (status.key === 'none') return 'No paid period yet';
-    if (status.key === 'suspended') return `Period ending ${last(status.latest.ends_at)} is on hold`;
-    if (status.key === 'upcoming') return `Access starts ${formatDate(status.latest.starts_at)}`;
+    if (status.key === 'cancelled') return `Period ending ${last(status.cancelled.ends_at)} was cancelled`;
+    if (status.key === 'suspended') return `Period ending ${last(status.held.ends_at)} is on hold`;
+    if (status.key === 'upcoming') return `Access starts ${formatDate(status.next.starts_at)}`;
     const until = last(new Date(status.coveredUntil).toISOString());
     return status.key === 'ended' ? `Ended ${until}` : `Access until ${until}`;
   }
@@ -419,6 +436,11 @@
     const latest = status.latest;
     const currentPeriod = status.current || live.find(period => Date.parse(period.starts_at) <= now &&
       now < Date.parse(period.ends_at)) || latest;
+    if (currentPeriod?.status === 'suspended') {
+      renewForm.prepend(h('p', { class: 'renew-warning', role: 'note' },
+        'This membership is suspended. Reactivate it under Membership status first. A renewal recorded now would only start when the suspended period ends, so the member would pay and still have no access.'));
+      renewForm.querySelector('button[type=submit]').disabled = true;
+    }
     let extendBlock = null;
     if (latest && latest.status !== 'cancelled') {
       const extendEnd = h('input', { id: 'extend-end', type: 'date', required: true, min: localDay(new Date(Date.parse(latest.ends_at))) });
@@ -747,6 +769,7 @@
       document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
       renderStats();
       renderCharts();
+      if (state.filter === 'ended-range') renderMembers();
     }));
     $('refresh').addEventListener('click', () => { if (!state.saving) void load(); });
     $('revenue-currency').addEventListener('change', event => { state.currency = event.target.value; renderCharts(); });

@@ -73,7 +73,11 @@
   // Membership status from periods (same rule as form_private.has_active_membership).
   function membershipStatus(periods, at = Date.now(), soonDays = 7) {
     const live = (periods || []).filter(p => p.status !== 'cancelled');
-    if (!live.length) return { key: 'none', label: 'No membership', current: null, latest: null };
+    if (!live.length) {
+      const cancelled = [...(periods || [])].sort((a, b) => Date.parse(a.ends_at) - Date.parse(b.ends_at)).at(-1);
+      return cancelled ? { key: 'cancelled', label: 'Cancelled', current: null, latest: null, cancelled }
+        : { key: 'none', label: 'No membership', current: null, latest: null };
+    }
     const sorted = [...live].sort((a, b) => Date.parse(a.ends_at) - Date.parse(b.ends_at));
     const latest = sorted.at(-1);
     const current = sorted.find(p => p.status === 'active' && Date.parse(p.starts_at) <= at && Date.parse(p.ends_at) > at);
@@ -86,8 +90,12 @@
       const soon = coveredUntil - at <= soonDays * DAY;
       return { key: soon ? 'expiring' : 'active', label: soon ? 'Expiring soon' : 'Active', current, latest, coveredUntil };
     }
-    if (latest.status === 'suspended' && Date.parse(latest.ends_at) > at) return { key: 'suspended', label: 'Suspended', current: null, latest };
-    if (Date.parse(sorted[0].starts_at) > at) return { key: 'upcoming', label: 'Starts soon', current: null, latest };
+    // A suspended period blocks access now, even when a paid renewal is waiting behind it.
+    const held = sorted.find(p => p.status === 'suspended' && Date.parse(p.starts_at) <= at && Date.parse(p.ends_at) > at);
+    if (held) return { key: 'suspended', label: 'Suspended', current: null, latest, held };
+    const next = sorted.find(p => p.status === 'active' && Date.parse(p.starts_at) > at);
+    if (next) return { key: 'upcoming', label: 'Starts soon', current: null, latest, next };
+    if (latest.status === 'suspended' && Date.parse(latest.ends_at) > at) return { key: 'suspended', label: 'Suspended', current: null, latest, held: latest };
     return { key: 'ended', label: 'Ended', current: null, latest, coveredUntil: Date.parse(latest.ends_at) };
   }
   const statusBadge = status => h('span', { class: `status status-${status.key}` }, status.label);
@@ -127,6 +135,12 @@
           h('div', { class: 'actions' },
             h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close('cancel') }, 'Cancel'),
             h('button', { type: 'submit', class: danger ? 'danger' : 'primary', value: 'ok' }, confirmLabel))));
+      if (reason) {
+        reason.addEventListener('input', () => reason.setCustomValidity(''));
+        dialog.querySelector('button[type=submit]').addEventListener('click', () => {
+          reason.setCustomValidity(reason.value.trim() ? '' : 'Enter a reason.');
+        });
+      }
       dialog.addEventListener('close', () => {
         const ok = dialog.returnValue === 'ok';
         const value = reason ? reason.value.trim() : true;
@@ -158,7 +172,7 @@
       const innerW = width - pad.left - pad.right;
       const innerH = height - pad.top - pad.bottom;
       const max = Math.max(1, ...data.map(d => d.value));
-      const step = niceStep(max / 4);
+      const step = Math.max(1, niceStep(max / 4));
       const top = Math.ceil(max / step) * step;
       const y = value => pad.top + innerH - (value / top) * innerH;
       const band = innerW / data.length;
