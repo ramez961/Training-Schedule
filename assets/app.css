@@ -129,6 +129,7 @@
 .app-dialog h2 { margin: 0 0 8px; font-size: 20px; }
 .app-dialog textarea, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 15px; resize: vertical; }
 .app-dialog .actions { justify-content: flex-end; margin-top: 12px; }
+.app-dialog .actions .primary { margin-top: 0; }
 
 .app-dialog.program-builder { width: min(calc(100% - 24px), 720px); max-height: 90dvh; overflow: auto; background: var(--paper); }
 .builder-row-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
