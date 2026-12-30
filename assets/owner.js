@@ -716,12 +716,14 @@
       if (state.openMember !== null) {
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = false;
+        $('dashboard-link').removeAttribute('aria-current');
         renderMemberPanel();
       } else {
         photoRequest?.abort();
         $('member-panel').replaceChildren();
         $('owner-member-page').hidden = true;
         $('owner-dashboard').hidden = false;
+        $('dashboard-link').setAttribute('aria-current', 'page');
         renderAll();
         void loadWaitingMembers();
       }

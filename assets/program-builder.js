@@ -178,7 +178,7 @@
   const backend = document.body.hasAttribute('data-coach-dashboard') ? window.FormBackend.coach : window.FormBackend.owner;
   const root = h('div');
   const dialog = h('dialog', { class: 'app-dialog program-builder', 'aria-labelledby': 'builder-title' },
-    h('header', { class: 'builder-row-heading' }, h('h2', { id: 'builder-title' }, 'Create program'),
+    h('header', { class: 'builder-row-heading' }, h('h2', { id: 'builder-title' }, 'New program'),
       h('button', { class: 'secondary', type: 'button', autofocus: true, onclick: () => {
         if (!dialog.dataset.saving) dialog.close();
       } }, 'Close')), root);
@@ -187,11 +187,10 @@
   });
   dialog.addEventListener('close', () => {
     root.replaceChildren();
-    trigger.closest('details').querySelector('summary').focus();
+    trigger.focus();
   });
   document.body.append(dialog);
   trigger.addEventListener('click', () => {
-    trigger.closest('details').open = false;
     dialog.showModal();
     void render(root, backend, dialog);
   });

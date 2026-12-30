@@ -19,6 +19,7 @@
         return;
       }
       document.getElementById('coach-menu').hidden = false;
+      document.getElementById('create-program').hidden = false;
       const members = await backend.listMembers();
       if (signal.aborted) return;
       status.textContent = members.length ? '' : 'No members are assigned to you yet.';

@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=shared-header-1">
-  <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
-  <link rel="stylesheet" href="signin.css?v=my-program-1">
+  <link rel="stylesheet" href="assets/club-header.css?v=menu-1">
+  <link rel="stylesheet" href="signin.css?v=menu-1">
   <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=shared-header-1" media="not all">
   <link id="account-styles" rel="stylesheet" href="assets/app.css?v=dashboard-ui-1" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
@@ -29,7 +29,7 @@
   <script defer src="assets/coaching.js?v=my-program-1"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
   <script defer src="assets/account.js?v=dashboard-ui-1"></script>
-  <script defer src="signin.js?v=full-gif-catalog-1"></script>
+  <script defer src="signin.js?v=menu-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -39,17 +39,15 @@
       <img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup>
     </span>
     <details class="club-menu" id="member-menu" hidden>
-      <summary aria-label="Member menu">
+      <summary aria-label="Menu">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
       </summary>
-      <nav aria-label="Member links">
-        <a href="#member-checklist">My training schedule</a>
-        <button id="choose-my-program" type="button" hidden>Choose my program</button>
-        <a id="staff-dashboard-link" hidden>Back to dashboard</a>
+      <nav aria-label="Main menu">
+        <a id="staff-dashboard-link" hidden>Dashboard</a>
+        <a id="member-training-link" href="#member-checklist">My training</a>
         <a id="member-account-link" href="#my-account">My account</a>
-        <button id="member-training-days" type="button">Training days</button>
         <button id="member-sign-out" type="button">Sign out</button>
       </nav>
     </details>
@@ -204,6 +202,7 @@
 <div class="brand"><span class="brand-dot" aria-hidden="true"></span> YOUR TRAINING COMPANION</div>
 <h1>Your pace.<br><em>Your progress.</em></h1><p class="intro">Your five-day training checklist.</p>
 <p class="learn-note">Tap an exercise GIF to view it. Start light and ask the club owner to check your setup.</p>
+<div class="program-actions"><button type="button" class="reset" id="change-program" hidden>Change program</button><button type="button" class="reset" id="edit-training-days">Edit training days</button></div>
 <div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><div class="calendar-tools"><button type="button" id="goToday">Today</button><button type="button" class="skip-action" id="skipToday">Skip today</button></div></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
 <p id="rest" class="rest" hidden>Today is a rest day. Your workouts are ready below.</p>
 <section id="session" role="tabpanel" tabindex="0"></section>
@@ -251,7 +250,7 @@
   </dialog>
   <dialog id="my-program-dialog" class="training-days-dialog" aria-labelledby="my-program-title">
     <div class="my-program-header">
-      <h2 id="my-program-title">Choose my program</h2>
+      <h2 id="my-program-title">Change program</h2>
       <button class="reset" id="close-my-program" type="button" autofocus>Close</button>
     </div>
     <div id="my-program-form"></div>

@@ -47,7 +47,6 @@
   let staffScheduleRole;
   let personalProgram;
   let personalProgramRequest;
-  const myProgramButton = byId('choose-my-program');
   const myProgramDialog = byId('my-program-dialog');
   const myProgramForm = byId('my-program-form');
 
@@ -135,8 +134,11 @@
     dashboard.hidden = !staffScheduleRole;
     if (staffScheduleRole) dashboard.href = staffScheduleRole === 'owner' ? 'owner.html' : 'coach.html';
     else dashboard.removeAttribute('href');
-    byId('member-account-link').hidden = Boolean(staffScheduleRole);
-    myProgramButton.hidden = !memberReady || !personalProgram;
+    const accountLink = byId('member-account-link');
+    const trainingLink = byId('member-training-link');
+    accountLink.hidden = Boolean(staffScheduleRole);
+    (accountVisible ? accountLink : trainingLink).setAttribute('aria-current', 'page');
+    (accountVisible ? trainingLink : accountLink).removeAttribute('aria-current');
     const memberLayout = memberReady || accountVisible;
     byId('main').hidden = memberLayout;
     byId('brand-styles').disabled = memberLayout;
@@ -220,6 +222,7 @@
       if (!signal.aborted) {
         if (staffScheduleRole === 'owner') {
           personalProgram = { memberId, currentDays: trainingDayDefaults, today };
+          byId('change-program').hidden = false;
         }
         showMemberChecklist(true);
       }
@@ -232,7 +235,9 @@
   }
 
   window.addEventListener('hashchange', showMemberView);
-  byId('member-account-link').addEventListener('click', () => { memberMenu.open = false; });
+  memberMenu.querySelector('nav').addEventListener('click', event => {
+    if (event.target.closest('a')) memberMenu.open = false;
+  });
   document.addEventListener('click', event => {
     if (memberMenu.open && !memberMenu.contains(event.target)) memberMenu.open = false;
   });
@@ -243,9 +248,8 @@
       memberMenuButton.focus();
     }
   });
-  myProgramButton.addEventListener('click', () => {
+  function openMyProgram() {
     if (!memberReady || !personalProgram || myProgramDialog.open) return;
-    memberMenu.open = false;
     personalProgramRequest = new AbortController();
     myProgramDialog.showModal();
     void window.FormCoaching.programForm(myProgramForm, window.formProgramAssignments(client), {
@@ -255,16 +259,15 @@
       buttonLabel: 'Save my program',
       onSaved: checkAccess
     });
-  });
+  }
   byId('close-my-program').addEventListener('click', () => myProgramDialog.close());
   myProgramDialog.addEventListener('close', () => {
     personalProgramRequest?.abort();
     myProgramForm.replaceChildren();
-    if (!memberMenu.hidden) memberMenuButton.focus();
+    byId('change-program')?.focus();
   });
 
   async function openTrainingDays() {
-    memberMenu.open = false;
     trainingDaysStatus.textContent = 'Loading training days…';
     const inputs = [...trainingDaysForm.querySelectorAll('input')];
     const save = trainingDaysForm.querySelector('button[type=submit]');
@@ -288,7 +291,11 @@
   }
 
   byId('waiting-training-days').addEventListener('click', openTrainingDays);
-  byId('member-training-days').addEventListener('click', openTrainingDays);
+  // The checklist is rebuilt on each load, so its buttons are handled here.
+  checklist.addEventListener('click', event => {
+    if (event.target.closest('#edit-training-days')) void openTrainingDays();
+    else if (event.target.closest('#change-program')) openMyProgram();
+  });
   byId('cancel-training-days').addEventListener('click', () => trainingDaysDialog.close());
   trainingDaysForm.addEventListener('submit', async event => {
     event.preventDefault();

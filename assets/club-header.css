@@ -20,6 +20,7 @@
 .club-menu summary::-webkit-details-marker { display: none; }
 .club-menu nav { position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + 8px); min-width: 168px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 18px #1420331f; }
 .club-menu nav :is(a, button) { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 8px 12px; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-align: start; text-decoration: none; }
+.club-menu nav [aria-current] { background: var(--surface); font-weight: 700; }
 .club-menu summary:hover, .club-menu nav :is(a, button):hover { background: var(--surface); }
 
 @media (max-width: 600px) {
