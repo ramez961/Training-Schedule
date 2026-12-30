@@ -274,3 +274,5 @@
 .status-cancelled { color: #3b4a5e; background: var(--surface); border-color: var(--line); }
 .attention .attention-more { display: block; }
 .renew-warning { margin: 0 0 8px; padding: 12px 14px; border: 1px solid #f1cf86; border-radius: 4px; background: #fff4dc; color: #5c3800; font-size: 13px; }
+.correct-payment { margin-top: 6px; }
+.app-dialog .facts { margin: 12px 0 4px; }

@@ -138,6 +138,8 @@
     signOut
   };
 
+  const isUuid = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
   function ownerBackend() {
     return {
       ...training,
@@ -168,8 +170,11 @@
           trainer: coach, member, enabled, view_photos: viewPhotos, assign_program: assignProgram
         }),
 
-      async listMembers() {
+      // Pass a member ID to load only that member.
+      async listMembers(memberId) {
+        if (memberId !== undefined && !isUuid(memberId)) return [];
         const db = connection();
+        const only = (query, column) => memberId === undefined ? query : query.eq(column, memberId);
         const now = new Date();
         // Start and end dates are interpreted in each assignment's training time zone.
         const daysByZone = new Map();
@@ -185,15 +190,15 @@
         const utcDay = now.toISOString().slice(0, 10);
         const earliest = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
         const [profiles, roles, memberships, assignments, preferences] = await Promise.all([
-          pages(() => db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at').order('id')),
-          pages(() => db.from('user_roles').select('id,user_id').order('id')),
-          pages(() => db.from('memberships')
-            .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method').order('id')),
-          pages(() => db.from('program_assignments')
+          pages(() => only(db.from('profiles').select('id,first_name,last_name,contact_email,phone,birth_date,sex,created_at'), 'id').order('id')),
+          pages(() => only(db.from('user_roles').select('id,user_id'), 'user_id').order('id')),
+          pages(() => only(db.from('memberships')
+            .select('id,member_id,starts_at,ends_at,status,amount_paid,currency,paid_on,payment_method'), 'member_id').order('id')),
+          pages(() => only(db.from('program_assignments')
             .select('id,member_id,starts_on,ends_before,training_time_zone,days:training_days(iso_weekday),program:programs!program_assignments_program_id_fkey(title)')
-            .or('ends_before.is.null,ends_before.gt.' + earliest)
+            .or('ends_before.is.null,ends_before.gt.' + earliest), 'member_id')
             .order('starts_on', { ascending: false }).order('id')),
-          pages(() => db.from('member_training_preferences').select('member_id,weekdays').order('member_id'))
+          pages(() => only(db.from('member_training_preferences').select('member_id,weekdays'), 'member_id').order('member_id'))
             .catch(error => {
               console.warn('Member training-day preferences could not load.', error?.code);
               return [];
@@ -226,9 +231,13 @@
         return members;
       },
 
-      listCompletedWorkouts(sinceIso) {
-        return pages(() => connection().from('workout_sessions').select('id,member_id,workout_number,completed_at')
-          .eq('state', 'completed').gte('completed_at', sinceIso).order('id'));
+      async listCompletedWorkouts(sinceIso, memberId) {
+        if (memberId !== undefined && !isUuid(memberId)) return [];
+        return pages(() => {
+          const query = connection().from('workout_sessions').select('id,member_id,workout_number,completed_at')
+            .eq('state', 'completed').gte('completed_at', sinceIso);
+          return (memberId === undefined ? query : query.eq('member_id', memberId)).order('id');
+        });
       },
 
       async getMemberContext(memberId) {
@@ -247,6 +256,12 @@
         return rpc('form_record_membership', {
           member: memberId, end_at: endAt, paid_amount: amount, paid_currency: currency,
           payment_date: paidOn, method
+        });
+      },
+
+      correctPayment({ periodId, amount, currency, paidOn, method, reason }) {
+        return rpc('form_correct_membership_payment', {
+          period: periodId, paid_amount: amount, paid_currency: currency, payment_date: paidOn, method, reason
         });
       },
 

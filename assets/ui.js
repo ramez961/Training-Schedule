@@ -130,7 +130,7 @@
       const dialog = h('dialog', { class: 'app-dialog', 'aria-labelledby': 'confirm-title' },
         h('form', { method: 'dialog' },
           h('h2', { id: 'confirm-title' }, title),
-          h('p', {}, body),
+          body instanceof Node ? body : h('p', {}, body),
           reason && [h('label', { for: 'confirm-reason' }, reasonLabel), reason],
           h('div', { class: 'actions' },
             h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close('cancel') }, 'Cancel'),

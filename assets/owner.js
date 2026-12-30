@@ -12,6 +12,28 @@
   const memberRoute = new URLSearchParams(location.search);
   const state = { range: 30, members: [], waitingMembers: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: memberRoute.get('member'), currency: null, loading: false, saving: false };
   const charts = [];
+
+  // Search, filter, sort and range are kept for this tab, so "Back to members" returns to the same list.
+  const viewKey = 'form:owner-view';
+  function saveView() {
+    const { filter, query, sort, range } = state;
+    try { sessionStorage.setItem(viewKey, JSON.stringify({ filter, query, sort, range })); } catch { /* Storage is optional. */ }
+  }
+  function restoreView() {
+    let saved;
+    try { saved = JSON.parse(sessionStorage.getItem(viewKey)); } catch { /* Start with the default view. */ }
+    if (!saved) return;
+    if (['all', 'active', 'expiring', 'ended', 'none', 'ended-range'].includes(saved.filter)) state.filter = saved.filter;
+    if (['attention', 'name', 'ends', 'last'].includes(saved.sort)) state.sort = saved.sort;
+    if ([7, 30, 90].includes(saved.range)) state.range = saved.range;
+    if (typeof saved.query === 'string') state.query = saved.query;
+    $('member-search').value = state.query;
+    $('member-sort').value = state.sort;
+    showRange();
+  }
+  function showRange() {
+    document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.range) === state.range)));
+  }
   let photoRequest;
   let onboarding;
 
@@ -215,6 +237,7 @@
   }
 
   function renderMembers() {
+    saveView();
     const rows = memberRows();
     const counts = rows.reduce((all, r) => { all[r.status.key] = (all[r.status.key] || 0) + 1; return all; }, {});
     const filters = [
@@ -423,12 +446,25 @@
         h('div', {}, h('label', { for: 'renew-paid' }, 'Payment date'), paidOn),
         h('div', {}, h('label', { for: 'renew-method' }, 'Payment method'), method)),
       h('button', { type: 'submit', class: 'primary' }, firstMembership ? 'Record payment and activate' : 'Record payment and renew'));
-    renewForm.addEventListener('submit', event => {
+    renewForm.addEventListener('submit', async event => {
       event.preventDefault();
-      void act(() => B.recordMembership({
+      if (state.saving || state.loading) return;
+      const payment = {
         memberId: m.id, endAt: endOfAccess(endInput.value).toISOString(), amount: Number(amount.value),
         currency: currency.value.trim().toUpperCase(), paidOn: paidOn.value, method: method.value
-      }), fullName(m) + (firstMembership ? ' activated until ' : ' renewed until ') + formatDate(endOfAccess(endInput.value).getTime() - 1) + '.',
+      };
+      const lastDay = formatDate(lastAccessDay(payment.endAt));
+      const confirmed = await confirmDialog({
+        title: 'Record this payment?', confirmLabel: 'Record payment',
+        body: h('dl', { class: 'facts' }, [
+          ['Member', fullName(m)], ['Amount received', formatMoney(payment.amount, payment.currency) + ' ' + payment.currency],
+          ['Payment', payment.method + ' · ' + formatDate(payment.paidOn + 'T12:00:00')],
+          ['Access', formatDate(renewStart) + ' to ' + lastDay]
+        ].map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))))
+      });
+      if (!confirmed) return;
+      await act(() => B.recordMembership(payment),
+        fullName(m) + (firstMembership ? ' activated until ' : ' renewed until ') + lastDay + '.',
       settingUp && firstMembership ? '#member-training' : '');
     });
 
@@ -482,7 +518,9 @@
       h('tbody', {}, m.memberships.length
         ? [...m.memberships].sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at)).map(p => h('tr', {},
           h('td', {}, `${formatShortDate(p.starts_at)} – ${formatDate(lastAccessDay(p.ends_at))}`),
-          h('td', {}, formatMoney(Number(p.amount_paid), p.currency), h('span', { class: 'cell-sub' }, `${p.payment_method} · ${formatShortDate(p.paid_on)}`)),
+          h('td', {}, formatMoney(Number(p.amount_paid), p.currency), h('span', { class: 'cell-sub' }, `${p.payment_method} · ${formatShortDate(p.paid_on)}`),
+            h('button', { type: 'button', class: 'secondary small correct-payment', onclick: () => correctPayment(m, p),
+              'aria-label': `Correct payment of ${formatMoney(Number(p.amount_paid), p.currency)} from ${formatDate(p.paid_on + 'T12:00:00')}` }, 'Correct')),
           h('td', {}, p.status === 'active' ? (Date.parse(p.ends_at) < now ? 'Ended' : Date.parse(p.starts_at) > now ? 'Upcoming' : 'Current') : p.status[0].toUpperCase() + p.status.slice(1))))
         : h('tr', {}, h('td', { colspan: 3, class: 'empty' }, 'No payments recorded yet.'))));
 
@@ -573,6 +611,51 @@
   }
 
 
+  // Fixes a payment that was typed wrong. The access dates don't change.
+  function correctPayment(member, period) {
+    const amount = h('input', { id: 'correct-amount', type: 'number', min: '0.01', max: '9999999999.99', step: '0.01', required: true, inputmode: 'decimal', value: period.amount_paid });
+    const currency = h('input', { id: 'correct-currency', type: 'text', maxlength: 3, pattern: '[A-Za-z]{3}', required: true, value: period.currency, autocomplete: 'off' });
+    const paidOn = h('input', { id: 'correct-paid', type: 'date', required: true, value: period.paid_on, max: localDay() });
+    const methods = [...new Set(['Cash', 'Card', 'Bank transfer', 'Other', period.payment_method])];
+    const method = h('select', { id: 'correct-method', required: true },
+      methods.map(value => h('option', { value, selected: value === period.payment_method }, value)));
+    const reason = h('input', { id: 'correct-reason', type: 'text', maxlength: 200, required: true, placeholder: 'For example, wrong amount typed' });
+    const save = h('button', { type: 'submit', class: 'primary' }, 'Save correction');
+    const cancel = h('button', { type: 'button', class: 'secondary', onclick: () => dialog.close() }, 'Cancel');
+    const form = h('form', {},
+      h('h2', { id: 'correct-title' }, 'Correct payment'),
+      h('p', {}, `${fullName(member)}, period ending ${formatDate(lastAccessDay(period.ends_at))}. This changes the payment record only, not the access dates.`),
+      h('div', { class: 'field-row' },
+        h('div', {}, h('label', { for: amount.id }, 'Amount received'), amount),
+        h('div', {}, h('label', { for: currency.id }, 'Currency'), currency)),
+      h('div', { class: 'field-row' },
+        h('div', {}, h('label', { for: paidOn.id }, 'Payment date'), paidOn),
+        h('div', {}, h('label', { for: method.id }, 'Payment method'), method)),
+      h('label', { for: reason.id }, 'Reason (saved in the audit log)'), reason,
+      h('div', { class: 'actions' }, cancel, save));
+    const dialog = h('dialog', { class: 'app-dialog', 'aria-labelledby': 'correct-title' }, form);
+    reason.addEventListener('input', () => reason.setCustomValidity(''));
+    save.addEventListener('click', () => reason.setCustomValidity(reason.value.trim() ? '' : 'Enter a reason.'));
+    dialog.addEventListener('cancel', event => { if (save.disabled) event.preventDefault(); });
+    dialog.addEventListener('close', () => dialog.remove());
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = cancel.disabled = true;
+      // The dialog closes once saved. After an error it stays open with what was typed.
+      await act(async () => {
+        await B.correctPayment({
+          periodId: period.id, amount: Number(amount.value), currency: currency.value.trim().toUpperCase(),
+          paidOn: paidOn.value, method: method.value, reason: reason.value.trim()
+        });
+        dialog.close();
+      }, 'Payment corrected.');
+      save.disabled = cancel.disabled = false;
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   // Runs a change, reloads the data, and keeps the panel open on the same member.
   async function act(change, success, nextTab = '') {
     if (state.saving || state.loading || !state.openMember) return;
@@ -600,6 +683,9 @@
   async function load() {
     if (state.loading) return false;
     state.loading = true;
+    // A member page only needs that member's data.
+    const target = state.openMember;
+    let changedPage = false;
     document.body.setAttribute('aria-busy', 'true');
     $('load-error').hidden = true;
     $('refresh').disabled = true;
@@ -615,7 +701,13 @@
       }
       $('owner-menu').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
-      const [members, workouts] = await Promise.all([B.listMembers(), B.listCompletedWorkouts(since)]);
+      const [members, workouts] = await Promise.all([
+        B.listMembers(target ?? undefined), B.listCompletedWorkouts(since, target ?? undefined)
+      ]);
+      if (state.openMember !== target) {
+        changedPage = true;
+        return false;
+      }
       const memberIds = new Set(members.map(member => member.id));
       state.members = members;
       state.workouts = workouts.filter(workout => memberIds.has(workout.member_id));
@@ -644,6 +736,7 @@
       $('refresh').disabled = false;
       $('retry').disabled = false;
       document.body.removeAttribute('aria-busy');
+      if (changedPage) void load();
     }
   }
 
@@ -756,6 +849,7 @@
   }
 
   async function start() {
+    restoreView();
     bindCoachAccess();
     bindAddMember();
     window.addEventListener('popstate', () => {
@@ -766,7 +860,8 @@
     });
     document.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
       state.range = Number(button.dataset.range);
-      document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+      showRange();
+      saveView();
       renderStats();
       renderCharts();
       if (state.filter === 'ended-range') renderMembers();
@@ -780,6 +875,7 @@
       event.target.disabled = true;
       try {
         await B.signOut();
+        sessionStorage.removeItem(viewKey);
         $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = true;
         photoRequest?.abort();
