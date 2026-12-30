@@ -19,7 +19,7 @@
 /* Opening a tab lands at the top of the page, not under the header. */
 main { scroll-margin-top: 140px; }
 /* Keep clear of a phone's notch and rounded corners when the app fills the screen. */
-body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 /* Main tabs: across the header on a computer, along the bottom on a phone. */
 .tab-bar { display: flex; gap: 4px; margin-left: auto; }
 .tab-bar a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 4px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
@@ -29,7 +29,10 @@ body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 
 .header-sign-out { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 400; }
 .header-sign-out:hover { background: var(--surface); }
 
-@media (max-width: 600px) {
+/* Keep the phone navigation when rotating into landscape. */
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) and (max-width: 1000px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html:has(.tab-bar:not([hidden])) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .club-strip { padding: 7px 20px; font-size: 12px; letter-spacing: 1px; }
   .club-strip span { display: none; }
   .club-header { min-height: 81px; padding: 18px 20px; }
@@ -37,7 +40,7 @@ body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 
   .club-logo img { width: 29px; height: 29px; }
   .tab-bar {
     position: fixed; z-index: 20; inset: auto 0 0; margin: 0; gap: 0;
-    padding: 0 4px env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--line); background: #fff;
+    padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--line); background: #fff;
   }
   .tab-bar a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: 6px 4px; border-radius: 0; font-size: 12px; }
   .tab-bar a[aria-current], .tab-bar a:hover { background: transparent; }
@@ -51,4 +54,39 @@ body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 
   body:has(.tab-bar:not([hidden])) .club-logo { font-size: 24px; letter-spacing: -1.6px; }
   body:has(.tab-bar:not([hidden])) .club-logo img { width: 24px; height: 24px; }
   body:has(.tab-bar:not([hidden])) .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Leave room for the keyboard and keep dialogs inside the safe area. */
+@media (pointer: coarse) and (max-width: 1000px) {
+  body .layout { padding-top: clamp(16px, 4svh, 32px); padding-bottom: 24px; }
+  body .card { min-width: 0; }
+  body dialog[open] {
+    --dialog-space: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-width: var(--dialog-space);
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 16px;
+  }
+  #member-checklist dialog[open] { max-width: min(460px, var(--dialog-space)); }
+  /* Small text fields trigger Safari's focus zoom. Keep pinch zoom available. */
+  body :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea) {
+    font-size: 16px !important;
+    min-width: 0;
+    max-width: 100%;
+    scroll-margin-block: 16px;
+  }
+  body .training-days-options label, body .card .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  body .card summary { min-height: 44px; padding-block: 10px; }
+}
+
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 1000px) {
+  body .tab-bar a { flex-direction: row; min-height: 44px; gap: 6px; }
+  body:has(.tab-bar:not([hidden])) { padding-bottom: calc(45px + env(safe-area-inset-bottom, 0px)); }
+  body .club-strip { display: none; }
+  body .club-header, body:has(.tab-bar:not([hidden])) .club-header { min-height: 52px; padding-block: 4px; }
 }
