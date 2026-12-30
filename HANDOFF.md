@@ -143,7 +143,7 @@ The link on the sign-in card is added by `signin.js`, because `index.html` was n
 
 ## Android test app
 
-`android/` is a small app that shows the live site full screen; it has no features or data of its own. It opens outside links in the phone's browser, supports choosing or taking progress photos, and shows a "Can't connect" screen offline. `android/build.ps1` builds it with JDK 17 and Android build-tools and platform 35 (no Gradle). The APK (`android/build/`) and its test key (`android/signing/`) are gitignored; keep the key so new test builds install over old ones. Site changes show up without a new APK. It hasn't been run on a phone yet, and a Play Store release needs its own key and package name.
+`android/` is a small app that shows the live site full screen; it has no features or data of its own. It opens outside links in the phone's browser, supports choosing or taking progress photos, and shows a "Can't connect" screen offline. `android/build.ps1` builds it with JDK 17 and Android build-tools and platform 35 (no Gradle). The APK (`android/build/`) and its test key (`android/signing/`) are gitignored; keep the key so new test builds install over old ones. Site changes show up without a new APK. On 2026-12-30 it installed in the MEmu emulator (Android 9) and showed the sign-in page; signing in, photos and a real phone are untested. Screenshots of MEmu come out blank even when the app shows. Also, a Play Store release needs its own key and package name.
 
 ## Previewing
 
