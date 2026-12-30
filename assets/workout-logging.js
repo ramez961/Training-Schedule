@@ -113,7 +113,7 @@
       byId('weekRange').textContent = `${brief(first)} – ${brief(add(first, 6))}`;
       tabs.innerHTML = labels.map((label, i) => {
         const date = add(first, i);
-        const number = sessionOn(date)?.workout_number ?? planned(date);
+        const number = skippedOn(date) ? null : sessionOn(date)?.workout_number ?? planned(date);
         const shortTitle = sessionOn(date)?.prescription_snapshot.workout_title;
         const name = number === null ? (skippedOn(date) ? 'Skipped' : 'Rest') :
           tabTitle(number) || shortTitle;
@@ -126,8 +126,6 @@
       const adjusted = restored && restored > currentToday;
       byId('scheduleStatus').hidden = !adjusted;
       byId('scheduleMessage').textContent = adjusted ? `Adjusted schedule. Usual weekly pattern resumes ${long(restored)}.` : '';
-      byId('undoSkip').hidden = !skippedOn(currentToday);
-      byId('undoSkip').disabled = saving;
     }
 
     function nextWorkout(date) {
@@ -141,14 +139,15 @@
       const sunday = weekday(date) === 6 && !skipped;
       let note = weekday(date) === 2 ? 'Walking or light mobility.' : sunday ? 'Full recovery.' : 'Recovery day.';
       if (skipped) {
-        note = nextWorkout(date) || 'Your workout has been postponed.';
+        note = nextWorkout(date) || 'Your saved progress is unchanged.';
       }
       const activity = sunday ? ['Take a full recovery day.', 'Keep to comfortable everyday movement; extra exercise is optional.'] :
         ['Take an easy walk at a comfortable pace, if you feel like it.', 'Optional light mobility within a comfortable, pain-free range.'];
-      return `<div class="rest-card"><div class="meta">${long(date)}</div><h2>${skipped ? 'Workout postponed' : 'Rest day'}</h2><p>${html(note)}${skipped ? '' : ' No scheduled workout.'}</p><div class="rest-activities"><h3>${sunday ? 'Recovery activity' : 'Optional activity'}</h3><ul>${activity.map(text => `<li>${text}</li>`).join('')}</ul><p class="rest-reminder">Prioritize sleep and recovery.</p></div></div>`;
+      return `<div class="rest-card"><div class="meta">${long(date)}</div><h2>${skipped ? 'Day skipped' : 'Rest day'}</h2><p>${html(note)}${skipped ? '' : ' No scheduled workout.'}</p><div class="rest-activities"><h3>${sunday ? 'Recovery activity' : 'Optional activity'}</h3><ul>${activity.map(text => `<li>${text}</li>`).join('')}</ul><p class="rest-reminder">Prioritize sleep and recovery.</p></div></div>`;
     }
 
     function workoutOn(date) {
+      if (skippedOn(date)) return null;
       const session = sessionOn(date);
       const number = session?.workout_number ?? planned(date);
       if (number === null) return null;
@@ -262,7 +261,6 @@
         return false;
       } finally {
         saving = false;
-        skipOption = null;
         if (!signal.aborted) {
           renderCalendar();
           if (renderedWorkout) updateChecks();
@@ -343,40 +341,25 @@
       if (success) byId('tab-' + weekday(selected)).focus();
     });
 
-    let skipOption;
-    let skipCheck = 0;
-
     function updateSkipButton() {
-      const check = ++skipCheck;
-      const date = today();
       const button = byId('skipToday');
-      const explain = message => {
-        button.disabled = Boolean(message);
-        byId('skipReason').textContent = message;
-      };
-      if (saving || loadingWeek) return explain('Updating schedule…');
-      if (skippedOn(date)) return explain('Already skipped today.');
-      if (planned(date) === null) return explain('Today is a rest day.');
-      if (selected !== date) return explain('Select Today to skip today’s workout.');
-      if (sessionOn(date)) return explain('Today already has a saved workout session.');
-
-      if (skipOption?.date !== date) skipOption = checkSkip(date);
-      explain('Checking schedule…');
-      skipOption.result.then(option => {
-        if (check !== skipCheck || signal.aborted) return;
-        skipOption.plan = option.plan;
-        explain(option.reason || '');
-      });
+      button.textContent = skippedOn(today()) ? 'Unskip today' : 'Skip today';
+      button.disabled = saving || loadingWeek;
     }
 
-    function checkSkip(date) {
-      return { date, result: prepareSkip(date).catch(() => ({
-        reason: 'Could not check the schedule. Reload to try again.'
-      })) };
-    }
-
-    async function prepareSkip(date) {
-      const number = planned(date);
+    function prepareSkip(date) {
+      // Keep the rest of the calendar intact if there is no room to rearrange.
+      const onlyToday = { date, changes: { [date]: null }, restored: add(date, 1) };
+      const previous = skips[0];
+      if (previous && previous.restored_on > onlyToday.restored) {
+        const remaining = Object.entries(previous.plan).filter(([day]) => day > date);
+        if (remaining.some(([, value]) => value !== null)) {
+          Object.assign(onlyToday.changes, Object.fromEntries(remaining));
+          onlyToday.restored = previous.restored_on;
+        }
+      }
+      const number = sessionOn(date)?.workout_number ?? planned(date);
+      if (!numbers.includes(number)) return onlyToday;
       let plan;
       try {
         plan = planner.plan(date, numbers.indexOf(number), day => {
@@ -384,32 +367,30 @@
           return next === null ? null : numbers.indexOf(next);
         }, [date]);
       } catch {
-        return { reason: 'No recovery-safe rearrangement is available.' };
+        return onlyToday;
       }
-      if (assignment.ends_before && plan.restored > assignment.ends_before) {
-        return { reason: 'The rearranged schedule would extend past your program.' };
-      }
+      if (assignment.ends_before && plan.restored > assignment.ends_before) return onlyToday;
       const changes = Object.fromEntries(Object.entries(plan.changes).map(([day, index]) =>
         [day, index === null ? null : numbers[index]]));
       const next = Object.keys(changes).find(day => changes[day] === number);
-      if (!next) return { reason: 'No later training day is available.' };
-
-      // Match form_skip_workout_today across the whole plan, beyond the visible week.
-      const conflicts = await result(client.from('workout_sessions').select('scheduled_on')
-        .eq('member_id', memberId).gte('scheduled_on', date).lt('scheduled_on', plan.restored)
-        .neq('state', 'voided').order('scheduled_on').limit(1));
-      if (conflicts.length) return { reason: `A saved session on ${long(conflicts[0].scheduled_on)} prevents rearranging.` };
-      return { plan: { date, changes, restored: plan.restored, number, next } };
+      return next ? { date, changes, restored: plan.restored, number, next } : onlyToday;
     }
 
-    byId('skipToday').addEventListener('click', () => {
-      const plan = skipOption?.plan;
-      if (!plan || plan.date !== today() || selected !== plan.date || saving || loadingWeek) return;
-      const { date, changes, number, next } = plan;
+    byId('skipToday').addEventListener('click', async () => {
+      if (saving || loadingWeek) return;
+      const date = today();
+      if (skippedOn(date)) return undoToday();
+      if (selected !== date) await chooseDate(date);
+      if (selected !== date || date !== today() || signal.aborted || saving || loadingWeek) return;
+      const plan = prepareSkip(date);
+      const { changes, number, next } = plan;
       pendingSkip = plan;
       byId('skipError').textContent = '';
       byId('applySkip').disabled = false;
-      byId('skipSummary').textContent = `Move ${tabTitle(number)} to ${long(next)}. The remaining workouts stay in order, with recovery days between them. Your usual weekly pattern resumes ${long(plan.restored)}.`;
+      byId('skipSummary').textContent = next
+        ? `Move ${tabTitle(number)} to ${long(next)}. Saved sessions stay on their original dates. Unskip today to restore the previous schedule.`
+        : 'Skip today without moving other days. Your saved progress stays intact.';
+      byId('applySkip').textContent = next ? 'Skip and rearrange' : 'Skip today';
       byId('skipPreview').innerHTML = Array.from({ length: 14 }, (_, offset) => {
         const day = add(date, offset);
         const item = Object.hasOwn(changes, day) ? changes[day] : planned(day);
@@ -436,23 +417,23 @@
         render();
         byId('tab-' + weekday(selected)).focus();
       } else if (!signal.aborted) {
-        byId('skipError').textContent = 'Could not save the skip. A workout in this period may have been started.';
+        byId('skipError').textContent = 'Could not save the skip. Refresh the schedule and try again.';
         event.target.disabled = false;
       }
     });
-    byId('undoSkip').addEventListener('click', async () => {
+    async function undoToday() {
       if (!skippedOn(today())) return;
       const success = await save(async () => {
         await rpc('form_undo_workout_skip', { assignment: assignment.id });
         await loadSkips();
-      }, 'Could not undo the skip. A workout in this period may have been started.');
+      }, 'Could not undo the skip. Refresh the schedule and try again.');
       if (!signal.aborted && success) {
         if (selected === today()) {
           render();
           byId('skipToday').focus();
         } else await chooseDate(today());
       }
-    });
+    }
 
     panel.addEventListener('click', event => {
       const button = event.target.closest('[data-pr]');
