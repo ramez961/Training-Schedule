@@ -13,6 +13,7 @@
   const state = { range: 30, members: [], waitingMembers: [], workouts: [], filter: 'all', query: '', sort: 'attention', openMember: memberRoute.get('member'), currency: null, loading: false, saving: false };
   const charts = [];
   let photoRequest;
+  let onboarding;
 
   // ---- Figures ------------------------------------------------------------
   const isActive = (member, at) => ['active', 'expiring'].includes(membershipStatus(member.memberships, at).key);
@@ -243,7 +244,7 @@
       h('a', { class: 'member-card', href: memberUrl(r.m.id) },
         h('div', { class: 'member-card-head' }, h('strong', {}, r.name), statusBadge(r.status)),
         r.m.contact_email && h('span', { class: 'cell-sub' }, r.m.contact_email),
-        h('span', { class: 'member-card-program' }, r.m.program?.title || 'No program assigned'),
+        h('span', { class: 'member-card-program' }, programSummary(r.m, 'No program assigned')),
         h('span', { class: 'cell-sub' }, statusLine(r.status) + ' · ' + formatNumber(r.recent) + ' workouts in 30 days')))));
     body.replaceChildren(...shown.map(r => {
       const ends = r.status.coveredUntil ? new Date(r.status.coveredUntil).toISOString() : null;
@@ -255,7 +256,7 @@
         h('td', {}, ends ? [formatDate(lastAccessDay(ends)), h('span', { class: 'cell-sub' }, relativeDays(lastAccessDay(ends)))] : '—'),
         h('td', {}, r.last ? [formatShortDate(r.last), h('span', { class: 'cell-sub' }, relativeDays(r.last))] : h('span', { class: 'muted' }, 'None in 6 months')),
         h('td', { class: 'num' }, formatNumber(r.recent)),
-        h('td', {}, r.m.program?.title || h('span', { class: 'muted' }, 'None')));
+        h('td', {}, programSummary(r.m, 'None')));
     }));
   }
 
@@ -286,6 +287,44 @@
 
   function memberUrl(id, section = '') {
     return 'owner.html?member=' + encodeURIComponent(id) + section;
+  }
+
+  function programSummary(member, emptyText = 'None assigned') {
+    const current = member.program;
+    const next = member.upcomingProgram;
+    if (!next) return current?.title || emptyText;
+    const scheduled = next.title + ' · Starts ' + formatDate(next.starts_on + 'T12:00:00');
+    return current ? [current.title, h('span', { class: 'cell-sub' }, 'Upcoming: ' + scheduled)] : scheduled;
+  }
+
+  function memberSetup(member, status) {
+    if (onboarding?.memberId !== member.id) return null;
+    const active = ['active', 'expiring'].includes(status.key);
+    const assigned = Boolean(member.program || member.upcomingProgram);
+    const section = h('section', { class: 'panel-section owner-onboarding', 'aria-labelledby': 'member-setup-title' },
+      h('h3', { id: 'member-setup-title', tabindex: -1 }, 'New member setup'),
+      h('ol', {},
+        h('li', {}, active ? 'Membership active' : h('a', { href: '#member-membership' }, 'Activate membership')),
+        h('li', {}, assigned ? 'Program assigned' : active ? h('a', { href: '#member-training' }, 'Assign a program') : 'Assign a program'),
+        h('li', {}, 'Share the setup link')));
+    if (!active || !assigned) {
+      section.append(h('p', { class: 'form-note' }, 'Keep this tab open until you copy the setup link.'));
+      return section;
+    }
+    const url = onboarding.setupLink;
+    const input = h('input', { id: 'member-setup-link', type: 'text', readonly: true, value: url });
+    const feedback = h('p', { class: 'form-note', role: 'status' });
+    const copy = h('button', { type: 'button', class: 'primary', onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        feedback.textContent = 'Link copied. Share it privately with the member.';
+      } catch {
+        input.select();
+        feedback.textContent = 'Select and copy the setup link.';
+      }
+    } }, 'Copy setup link');
+    section.append(h('label', { for: input.id }, 'One-time setup link'), input, copy, feedback);
+    return section;
   }
 
   async function renderMemberContext(root, member, signal) {
@@ -319,6 +358,8 @@
     }
     const now = Date.now();
     const status = membershipStatus(m.memberships, now);
+    const firstMembership = !m.memberships.length;
+    const settingUp = onboarding?.memberId === m.id;
     const live = m.memberships.filter(p => p.status !== 'cancelled');
     const latestEnd = live.reduce((max, p) => Math.max(max, Date.parse(p.ends_at)), 0);
     const renewStart = new Date(Math.max(now, latestEnd));
@@ -362,13 +403,14 @@
       h('div', { class: 'field-row' },
         h('div', {}, h('label', { for: 'renew-paid' }, 'Payment date'), paidOn),
         h('div', {}, h('label', { for: 'renew-method' }, 'Payment method'), method)),
-      h('button', { type: 'submit', class: 'primary' }, 'Record payment and renew'));
+      h('button', { type: 'submit', class: 'primary' }, firstMembership ? 'Record payment and activate' : 'Record payment and renew'));
     renewForm.addEventListener('submit', event => {
       event.preventDefault();
       void act(() => B.recordMembership({
         memberId: m.id, endAt: endOfAccess(endInput.value).toISOString(), amount: Number(amount.value),
         currency: currency.value.trim().toUpperCase(), paidOn: paidOn.value, method: method.value
-      }), `${fullName(m)} renewed until ${formatDate(endOfAccess(endInput.value).getTime() - 1)}.`);
+      }), fullName(m) + (firstMembership ? ' activated until ' : ' renewed until ') + formatDate(endOfAccess(endInput.value).getTime() - 1) + '.',
+      settingUp && firstMembership ? '#member-training' : '');
     });
 
     // Free extension: form_extend_membership on the latest live period
@@ -433,7 +475,7 @@
         key: 'training', label: 'Training',
         content: [
           h('dl', { class: 'facts' },
-            h('div', {}, h('dt', {}, 'Program'), h('dd', {}, m.program?.title || 'None assigned')),
+            h('div', {}, h('dt', {}, 'Program'), h('dd', {}, programSummary(m))),
             h('div', {}, h('dt', {}, 'Workouts, 30 days'), h('dd', {}, formatNumber(recent))),
             h('div', {}, h('dt', {}, 'Last workout'), h('dd', {}, memberWorkouts[0] ? formatDate(memberWorkouts[0].completed_at) : 'None in 6 months'))),
           section('member-program', 'Assign a program', programControls),
@@ -442,10 +484,13 @@
         ],
         load: () => {
           void window.FormCoaching.programForm(programControls, B, {
-            memberId: m.id, currentDays: m.preferredWeekdays ?? m.program?.weekdays, today: m.program?.today || localDay(),
+            memberId: m.id, currentDays: m.preferredWeekdays ?? m.program?.weekdays ?? m.upcomingProgram?.weekdays,
+            today: m.program?.today || m.upcomingProgram?.today || localDay(),
             signal, onSaved: async message => {
-              await load();
-              if (!signal.aborted || state.openMember === m.id) toast(message);
+              const refreshed = await load();
+              if (state.openMember !== m.id) return;
+              toast(refreshed ? message : 'Program saved. Refresh the dashboard to see it.');
+              if (refreshed && settingUp) $('member-setup-title')?.focus();
             }
           });
           void window.FormCoaching.renderTrainingProgress(lifts, B, m.id, signal);
@@ -459,7 +504,7 @@
       },
       {
         key: 'membership', label: 'Membership',
-        content: [section('renew-title', 'Renew membership', renewForm), extendBlock, statusBlock,
+        content: [section('renew-title', firstMembership ? 'Activate membership' : 'Renew membership', renewForm), extendBlock, statusBlock,
           section('history-title', 'Membership history', history)]
       },
       {
@@ -483,6 +528,7 @@
       h('header', { class: 'panel-head' },
         h('div', {}, h('p', { class: 'eyebrow' }, 'Member'), h('h1', { id: 'member-title' }, fullName(m)),
           h('p', { class: 'panel-meta' }, statusBadge(status), ' ', statusLine(status)))),
+      memberSetup(m, status),
       h('nav', { class: 'member-tabs', 'aria-label': 'Member details' }, tabs.map(tab => tab.link)),
       ...tabs.map(tab => tab.panel));
 
@@ -503,14 +549,17 @@
 
 
   // Runs a change, reloads the data, and keeps the panel open on the same member.
-  async function act(change, success) {
+  async function act(change, success, nextTab = '') {
     if (state.saving || state.loading || !state.openMember) return;
     state.saving = true;
     const buttons = [...$('member-panel').querySelectorAll('button:enabled')];
     buttons.forEach(button => { button.disabled = true; });
     try {
+      const memberId = state.openMember;
       await change();
+      if (nextTab && state.openMember === memberId) history.replaceState(null, '', nextTab);
       if (await load()) {
+        if (nextTab && state.openMember === memberId) $('member-setup-title')?.focus();
         toast(success);
       } else {
         toast('Change saved. Refresh to see the updated dashboard.');
@@ -548,9 +597,13 @@
       const time = new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
       $('updated').textContent = 'Updated ' + time;
       if (state.openMember !== null) {
+        $('owner-dashboard').hidden = true;
         $('owner-member-page').hidden = false;
         renderMemberPanel();
       } else {
+        photoRequest?.abort();
+        $('member-panel').replaceChildren();
+        $('owner-member-page').hidden = true;
         $('owner-dashboard').hidden = false;
         renderAll();
         void loadWaitingMembers();
@@ -579,10 +632,7 @@
   function bindAddMember() {
     const dialog = $('add-member-dialog');
     const form = $('add-member-form');
-    const result = $('add-member-result');
     const status = $('add-member-status');
-    const link = $('member-setup-link');
-    const openMember = $('open-added-member');
     const submit = form.querySelector('button[type=submit]');
     const close = $('close-add-member');
 
@@ -593,20 +643,7 @@
     });
     dialog.addEventListener('close', () => {
       form.reset();
-      form.hidden = false;
-      result.hidden = true;
       status.textContent = '';
-      link.value = '';
-      openMember.removeAttribute('href');
-    });
-    $('copy-member-link').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(link.value);
-        status.textContent = 'Link copied.';
-      } catch {
-        link.select();
-        status.textContent = 'Select and copy the setup link.';
-      }
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -617,13 +654,11 @@
         const { memberId, token } = await B.addMember(Object.fromEntries(new FormData(form)));
         const setup = new URL('./', location.href);
         setup.hash = new URLSearchParams({ invite: token }).toString();
-        link.value = setup.href;
-        openMember.href = memberUrl(memberId);
-        form.hidden = true;
-        result.hidden = false;
-        status.textContent = 'Member added.';
-        $('copy-member-link').focus();
-        void load();
+        onboarding = { memberId, setupLink: setup.href };
+        state.openMember = memberId;
+        history.pushState(null, '', memberUrl(memberId, '#member-membership'));
+        dialog.close();
+        if (await load()) $('member-setup-title')?.focus();
       } catch (error) {
         status.textContent = error.message || 'Could not add the member. Try again.';
       } finally {
@@ -698,6 +733,12 @@
   async function start() {
     bindCoachAccess();
     bindAddMember();
+    window.addEventListener('popstate', () => {
+      const member = new URLSearchParams(location.search).get('member');
+      if (state.openMember === member) return;
+      state.openMember = member;
+      void load();
+    });
     document.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
       state.range = Number(button.dataset.range);
       document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));

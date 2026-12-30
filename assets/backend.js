@@ -201,7 +201,7 @@
         ]);
         const staff = new Set(roles.map(role => role.user_id));
         const members = profiles.filter(profile => !staff.has(profile.id))
-          .map(profile => ({ ...profile, memberships: [], program: null }));
+          .map(profile => ({ ...profile, memberships: [], program: null, upcomingProgram: null }));
         const byMember = new Map(members.map(member => [member.id, member]));
         for (const preference of preferences) {
           const member = byMember.get(preference.member_id);
@@ -213,11 +213,14 @@
           if (!member || !assignment.program) continue;
           const today = assignment.training_time_zone ? todayInZone(assignment.training_time_zone) : utcDay;
           if (assignment.ends_before && today >= assignment.ends_before) continue;
-          if (!member.program && assignment.starts_on <= today) {
-            member.program = {
-              title: assignment.program.title, starts_on: assignment.starts_on, today,
-              weekdays: (assignment.days || []).map(day => day.iso_weekday)
-            };
+          const program = {
+            title: assignment.program.title, starts_on: assignment.starts_on, today,
+            weekdays: (assignment.days || []).map(day => day.iso_weekday)
+          };
+          if (!member.program && assignment.starts_on <= today) member.program = program;
+          if (assignment.starts_on > today &&
+              (!member.upcomingProgram || assignment.starts_on < member.upcomingProgram.starts_on)) {
+            member.upcomingProgram = program;
           }
         }
         return members;
