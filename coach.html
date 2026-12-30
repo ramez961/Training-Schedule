@@ -8,14 +8,16 @@
   <link rel="icon" href="assets/form-mark-96.webp" type="image/webp">
   <link rel="stylesheet" href="assets/brand.css?v=shared-header-1">
   <link rel="stylesheet" href="assets/club-header.css?v=shared-header-1">
-  <link rel="stylesheet" href="assets/app.css?v=membership-ui-1">
+  <link rel="stylesheet" href="assets/app.css?v=program-builder-1">
   <link rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
   <script src="assets/supabase-config.js" defer></script>
-  <script src="assets/backend.js?v=coach-1" defer></script>
+  <script src="assets/backend.js?v=program-builder-1" defer></script>
   <script src="assets/ui.js" defer></script>
   <script src="assets/progress-photos.js?v=dashboard-ui-1" defer></script>
   <script src="assets/coaching.js" defer></script>
+  <script src="assets/member-exercise-demos.js?v=program-builder-1" defer></script>
+  <script src="assets/program-builder.js" defer></script>
   <script src="assets/coach.js?v=staff-schedule-1" defer></script>
 </head>
 <body data-coach-dashboard>
@@ -25,6 +27,7 @@
       <summary aria-label="Coach menu">Menu</summary>
       <nav aria-label="Coach links">
         <a href="./?schedule=mine">My training schedule</a>
+        <button type="button" id="create-program">Create program</button>
         <button type="button" id="coach-sign-out">Sign out</button>
       </nav>
     </details>

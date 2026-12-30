@@ -129,6 +129,11 @@
     listTrainingProgress,
     listPersonalRecords: memberId => records(connection()).list(memberId),
     ...programAssignments(connection),
+    listExercises: () => pages(() => connection().from('exercises')
+      .select('id,name,demo_reference').is('archived_at', null).order('name').order('id')),
+    publishProgram: ({ title, notes, workouts }) => rpc('form_publish_program', {
+      program_title: title, program_notes: notes, workouts
+    }),
     photos: memberId => photos(connection(), memberId),
     signOut
   };

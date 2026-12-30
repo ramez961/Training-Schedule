@@ -417,6 +417,7 @@
   "Barbell Romanian deadlift": "barbell-rdl",
   "Bulgarian split squat": "bulgarian-split-squat",
   "Barbell hip thrust": "hip-thrust",
+  "Hip thrust": "hip-thrust",
   "Seated calf raise": "seated-calf-raise",
   "Cable woodchop": "cable-woodchop",
   "Dumbbell lateral raise": "dumbbell-lateral-raise",
@@ -430,6 +431,50 @@
 
   const localGuides = new Map(Object.entries(aliases).map(([name, id]) => [name.trim().toLowerCase(), guides[id]]));
   const paths = new Map(Object.values(guides).map(guide => [guide.image, guide]));
+  const writtenCues = new Map(Object.entries({
+  "Barbell rear shrugs": "With the bar behind your thighs, lift your shoulders straight up and lower slowly. Keep your elbows straight.",
+  "Barbell row, close reverse grip": "Hinge at the hips with an underhand grip. Pull toward your waist without swinging your torso.",
+  "Cable curl": "Stand facing a low pulley. Keep your upper arms still as you curl the handle and lower it.",
+  "Cable overhead extension": "Face away from the pulley and bend your elbows to lower the handle behind your head. Extend without arching your back.",
+  "Cable row, medium grip": "Sit tall with your feet braced. Pull the handle toward your lower ribs and release slowly.",
+  "Close-grip dumbbell press": "Lie on a bench with the dumbbells close together. Lower beside your chest with your elbows tucked, then press up.",
+  "Deadlift": "Set the bar over midfoot, brace and lift it close to your legs. Lower by hinging at the hips.",
+  "Dips": "Support yourself on the bars. Bend your elbows through a comfortable range, then press back up without bouncing.",
+  "Donkey or single-leg calf raises": "With your forefoot supported, lower your heel under control and rise onto your toes. Hold a stable support for balance.",
+  "Flat bench press": "Keep your feet planted and shoulder blades steady. Lower the bar toward your chest, then press it back up under control.",
+  "Flat dumbbell flyes": "Lie on a flat bench with a slight elbow bend. Open your arms in an arc, then bring the dumbbells together over your chest.",
+  "Fly machine": "Adjust the seat so the handles align with your chest. Bring your arms together and let them return slowly.",
+  "Incline dumbbell press": "Plant your feet and keep your shoulder blades steady against the incline bench. Lower the dumbbells to either side of your upper chest and press up.",
+  "Incline dumbbell rows": "Lie chest-down on the incline bench. Pull the dumbbells toward your ribs and lower without lifting your chest.",
+  "Incline prone rear raise": "Lie chest-down on the incline bench. With soft elbows, raise your arms out to the sides and lower slowly.",
+  "One-arm cable reverse": "Use an underhand grip on a high pulley. Keep your elbow at your side while straightening your arm.",
+  "Preacher EZ curl": "Keep your upper arms on the pad. Curl the EZ bar smoothly and lower it without bouncing at the bottom.",
+  "Pulldown, close grip": "Hold the close-grip attachment with your chest up. Pull toward the upper chest and let your arms extend under control.",
+  "Rear pulldown, wide grip": "Use a light load and keep your neck neutral. If lowering behind the head feels restricted or uncomfortable, ask your coach for a front pulldown option.",
+  "Reverse barbell lunges": "With the bar stable across your upper back, step back and bend both knees. Drive through the front foot to return.",
+  "Reverse fly machine": "Set the handles at shoulder height and face the pad. Sweep your arms back with soft elbows, then return slowly.",
+  "Reverse wrist curls": "Rest your forearms on a bench with palms down. Raise the backs of your hands and lower slowly.",
+  "Rotary behind": "Align your hip with the machine pivot. Drive the working leg backward without arching your lower back.",
+  "Rotary hip side": "Align your hip with the machine pivot. Move the working leg out to the side with your pelvis steady.",
+  "Seated dumbbell overhead press": "Keep your feet flat and ribs down against the bench. Press the dumbbells overhead and lower them to shoulder height.",
+  "Seated hammer curl": "Sit tall, hold the dumbbells with palms facing in, and curl without swinging your upper arms.",
+  "Squats": "Brace and sit down between your hips, keeping your heels grounded and knees tracking over your toes. Stand smoothly.",
+  "Standing barbell curl": "Hold the bar with palms up, elbows near your sides. Curl and lower without leaning back.",
+  "Standing calf raises": "Stand on the balls of your feet with support. Raise both heels, pause, and lower slowly.",
+  "Wide-stance front squat": "Keep your elbows high in the front rack. Use a comfortable wide stance and keep your knees tracking over your toes.",
+  "Wide-stance sumo leg press": "Set your feet wide on the platform. Let your knees follow your toes and stop before your pelvis rolls off the pad.",
+  "Wrist curls": "Rest your forearms on a bench with palms up. Curl through the wrists and lower under control.",
+  "Wrist roller": "Hold the roller steady and wind the cord by alternating hands. Unwind it slowly without swinging the weight."
+}).map(([name, cue]) => [name.toLowerCase(), cue]));
+
+  function exerciseGuide(exercise) {
+    const name = exercise.name?.trim().toLowerCase();
+    const guide = paths.get(exercise.demo_reference) || localGuides.get(name);
+    const cue = writtenCues.get(name);
+    return guide || (cue ? { cues: [cue] } : null);
+  }
+
+  window.formExerciseGuide = exerciseGuide;
 
   function element(tag, text, attributes = {}) {
     const node = document.createElement(tag);
@@ -440,28 +485,39 @@
 
 
   window.formExercisePreview = (exercise, dialog) => {
-    const guide = paths.get(exercise.demo_reference) || localGuides.get(exercise.name?.trim().toLowerCase());
+    const guide = exerciseGuide(exercise);
     if (!guide) return null;
     const preview = element('div', '', { class: 'exercise-preview' });
     const button = element('button', '', {
       type: 'button', class: 'gif-trigger', 'aria-label': 'View ' + exercise.name + ' demonstration'
     });
-    const alt = guide.exerciseName + ' — © Gym visual';
-    button.append(element('img', '', {
+    if (!guide.image) {
+      button.textContent = 'Form cues';
+      button.className = 'reset';
+      preview.append(button);
+    }
+    const alt = guide.image ? guide.exerciseName + ' — © Gym visual' : '';
+    if (guide.image) button.append(element('img', '', {
       src: guide.image, alt, loading: 'lazy', decoding: 'async', width: '110', height: '110'
     }), element('span', 'Tap to view'));
     button.addEventListener('click', () => {
       const image = dialog.querySelector('#demoImage');
       dialog.querySelector('#demoTitle').textContent = exercise.name;
-      image.src = guide.image;
+      image.hidden = !guide.image;
+      dialog.querySelector('.demo-size').hidden = !guide.image;
+      dialog.querySelector('.demo-source').hidden = !guide.image;
+      if (guide.image) image.src = guide.image;
+      else image.removeAttribute('src');
       image.alt = alt;
       dialog.querySelector('#demoCueList').replaceChildren(...guide.cues.map(cue => element('li', cue)));
-      dialog.querySelector('#demoCues').open = false;
-      dialog.querySelector('#demoSource').href = guide.url;
-      dialog.querySelector('#demoTechnique').href = guide.techniqueUrl;
+      dialog.querySelector('#demoCues').open = !guide.image;
+      if (guide.image) {
+        dialog.querySelector('#demoSource').href = guide.url;
+        dialog.querySelector('#demoTechnique').href = guide.techniqueUrl;
+      }
       dialog.showModal();
     });
-    preview.append(button, element('a', '© Gym visual', {
+    if (guide.image) preview.append(button, element('a', '© Gym visual', {
       class: 'thumb-credit', href: 'https://gymvisual.com/', target: '_blank', rel: 'noopener noreferrer'
     }));
     return preview;
