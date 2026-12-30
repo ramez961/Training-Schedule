@@ -5,6 +5,7 @@
 - [ ] Test the flow from member invitation and membership activation through program assignment, workout logging, and reload.
 - [ ] Verify that expired members lose coaching access, coaches can only see assigned members, and progress photos stay private.
 - [ ] Finish password reset: the page is built; the Supabase settings and a real test are left. See `HANDOFF.md`.
+- [ ] Add the club's phone or WhatsApp number to the "Renewal required" screen, so expired members can get in touch. Waiting for the number from the owner.
 
 ## Next features
 
