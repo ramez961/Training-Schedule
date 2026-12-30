@@ -18,7 +18,7 @@
         location.replace('./');
         return;
       }
-      document.getElementById('coach-menu').hidden = false;
+      document.getElementById('coach-menu').hidden = signOut.hidden = false;
       document.getElementById('create-program').hidden = false;
       const members = await backend.listMembers();
       if (signal.aborted) return;

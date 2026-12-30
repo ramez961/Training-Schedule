@@ -117,9 +117,10 @@
         const shortTitle = sessionOn(date)?.prescription_snapshot.workout_title;
         const name = number === null ? (skippedOn(date) ? 'Skipped' : 'Rest') :
           tabTitle(number) || shortTitle;
-        return `<button type="button" class="day" role="tab" id="tab-${i}" aria-controls="session" aria-selected="${date === selected}" tabindex="${date === selected ? 0 : -1}" data-day="${i}" data-rest="${number === null}" data-today="${date === currentToday}"><b>${label}</b><span class="day-date">${brief(date)}</span><span>${html(name)}</span></button>`;
+        return `<button type="button" class="day" role="tab" id="tab-${i}" aria-controls="session" aria-selected="${date === selected}" tabindex="${date === selected ? 0 : -1}" data-day="${i}" data-rest="${number === null}" data-today="${date === currentToday}"><b>${label}</b><span class="day-date">${brief(date).replace(/^\D+/, '<span class="day-month">$&</span>')}</span><span class="day-name">${html(name)}</span></button>`;
       }).join('');
       panel.setAttribute('aria-labelledby', 'tab-' + weekday(selected));
+      byId('goToday').hidden = selected === currentToday;
       byId('skipToday').hidden = selected !== currentToday || planned(currentToday) === null || Boolean(sessionOn(currentToday));
       byId('skipToday').disabled = saving;
       const restored = skips[0]?.restored_on;
@@ -130,15 +131,18 @@
       byId('undoSkip').disabled = saving;
     }
 
+    function nextWorkout(date) {
+      let next = add(date, 1);
+      for (let i = 0; i < 65 && planned(next) === null; i++) next = add(next, 1);
+      return planned(next) === null ? '' : `Your next workout is ${tabTitle(planned(next))} on ${long(next)}.`;
+    }
+
     function restView(date) {
       const skipped = skippedOn(date);
       const sunday = weekday(date) === 6 && !skipped;
       let note = weekday(date) === 2 ? 'Walking or light mobility.' : sunday ? 'Full recovery.' : 'Recovery day.';
       if (skipped) {
-        let next = add(date, 1);
-        for (let i = 0; i < 65 && planned(next) === null; i++) next = add(next, 1);
-        note = planned(next) === null ? 'Your workout has been postponed.' :
-          `Your next workout is ${tabTitle(planned(next))} on ${long(next)}.`;
+        note = nextWorkout(date) || 'Your workout has been postponed.';
       }
       const activity = sunday ? ['Take a full recovery day.', 'Keep to comfortable everyday movement; extra exercise is optional.'] :
         ['Take an easy walk at a comfortable pace, if you feel like it.', 'Optional light mobility within a comfortable, pain-free range.'];
@@ -186,6 +190,7 @@
       });
       panel.querySelector('.fill').style.width = `${total ? complete / total * 100 : 0}%`;
       panel.querySelector('.track').setAttribute('aria-valuenow', complete);
+      byId('workoutDone').hidden = complete !== total;
       byId('progressText').textContent = complete === total ? 'Workout complete. Well done.' : `${complete} of ${total} sets complete`;
       byId('reset').disabled = saving || !workout.editable || complete === 0;
     }
@@ -210,7 +215,7 @@
         return;
       }
       const total = workout.exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
-      panel.innerHTML = `<div class="meta">${long(selected)}</div><div class="sessiontop"><div><h2>${html(workout.title)}</h2>${workout.focus ? `<p>${html(workout.focus)}</p>` : ''}</div><div class="total">${total} sets · ${workout.exercises.length} exercises</div></div><div class="track" role="progressbar" aria-label="Sets completed" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><div class="fill"></div></div><div id="progressText" class="progress-label" aria-live="polite"></div>${workout.warmup.length ? `<details open><summary>Warmup</summary><ol>${workout.warmup.map(text => `<li>${html(text)}</li>`).join('')}</ol></details>` : ''}${workout.exercises.map(exerciseCard).join('')}`;
+      panel.innerHTML = `<div class="meta">${long(selected)}</div><div class="sessiontop"><div><h2>${html(workout.title)}</h2>${workout.focus ? `<p>${html(workout.focus)}</p>` : ''}</div><div class="total">${total} sets · ${workout.exercises.length} exercises</div></div><div class="track" role="progressbar" aria-label="Sets completed" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><div class="fill"></div></div><div id="progressText" class="progress-label" aria-live="polite"></div>${workout.warmup.length ? `<details><summary>Warmup · ${workout.warmup.length} ${workout.warmup.length === 1 ? 'step' : 'steps'}</summary><ol>${workout.warmup.map(text => `<li>${html(text)}</li>`).join('')}</ol></details>` : ''}${workout.exercises.map(exerciseCard).join('')}<div class="workout-done" id="workoutDone" hidden><h3>Workout complete</h3><p>All ${total} sets done.${selected === today() ? ' ' + html(nextWorkout(selected)) : ''}</p></div>`;
       workout.exercises.forEach((exercise, index) => {
         const existing = workout.sets.find(set => set.prescription_id === exercise.prescription_id && set.load !== null);
         const weight = byId('weight-' + index);
@@ -305,6 +310,7 @@
       const exercise = workout.exercises[Number(button.dataset.ex)];
       const setNumber = Number(button.dataset.set);
       const checked = button.getAttribute('aria-pressed') !== 'true';
+      const wasDone = !byId('workoutDone').hidden;
       await save(async () => {
         await rpc('form_update_checklist_checks', {
           assignment: assignment.id, workout: workout.number, workout_date: selected,
@@ -313,7 +319,9 @@
         sessions = await loadSessions(selected);
         workout.sets = sessionOn(selected)?.sets || [];
       }, 'Could not save this set. Try again.');
-      if (button.isConnected) button.focus();
+      if (!button.isConnected) return;
+      button.focus({ preventScroll: true });
+      if (!wasDone && !byId('workoutDone').hidden) byId('workoutDone').scrollIntoView({ block: 'center' });
     });
 
     byId('reset').addEventListener('click', () => {
@@ -380,7 +388,7 @@
       if (!signal.aborted && success) {
         skipDialog.close();
         render();
-        byId('goToday').focus();
+        byId('tab-' + weekday(selected)).focus();
       } else if (!signal.aborted) {
         byId('skipError').textContent = 'Could not save the skip. A workout in this period may have been started.';
         event.target.disabled = false;

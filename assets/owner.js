@@ -699,7 +699,7 @@
         location.replace('./');
         return false;
       }
-      $('owner-menu').hidden = false;
+      $('owner-menu').hidden = $('owner-sign-out').hidden = false;
       const since = new Date(Date.now() - 190 * DAY).toISOString();
       const [members, workouts] = await Promise.all([
         B.listMembers(target ?? undefined), B.listCompletedWorkouts(since, target ?? undefined)

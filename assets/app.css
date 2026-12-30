@@ -150,10 +150,6 @@
 .toast[data-tone="bad"] { background: #a32330; }
 
 /* Account page */
-.account-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
-.account-nav { position: sticky; top: 16px; display: grid; gap: 2px; }
-.account-nav a { padding: 8px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--muted); }
-.account-nav a:hover { background: var(--surface); color: var(--ink); }
 .account-sections { display: grid; gap: 16px; }
 .account-sections .panel { scroll-margin-top: 16px; }
 .account-sections form { max-width: 520px; }
@@ -167,9 +163,6 @@
 @media (max-width: 960px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .account-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .account-nav { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
-  .account-nav a { border: 1px solid var(--line); }
 }
 @media (max-width: 600px) {
   .app { padding: 24px 16px 40px; }
@@ -190,25 +183,14 @@
 .coaching-weekdays label { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
 .coaching-weekdays input[type=checkbox] { width: auto; }
 
-.member-account .account-overview {
-  display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: clamp(24px, 5vw, 40px); margin-bottom: 24px; border: 1px solid var(--line);
-  border-top: 4px solid var(--green); border-radius: 10px; background: #fff;
-}
-.account-overview h1 { margin: 0; font-size: clamp(32px, 6vw, 48px); line-height: 1.1; }
-.account-overview p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.member-account .account-overview { margin-bottom: 20px; }
+.member-account .account-overview h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); line-height: 1.2; letter-spacing: -1px; }
+.account-overview p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .account-overview p:empty { display: none; }
-.account-metrics { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0 0 24px; }
-.account-metrics .stat { text-decoration: none; min-height: 104px; }
-.member-account .account-nav { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.member-account[data-view=progress] [data-view=account], .member-account[data-view=account] [data-view=progress],
+.member-account[data-view=progress] :is(#account-email, .account-sign-out) { display: none; }
 .member-account #photos .photo-form { max-width: none; padding: 16px; border-radius: 8px; background: var(--surface); }
 .member-account #photos .photo-list { margin-bottom: 0; }
-@media (max-width: 480px) {
-  .account-metrics { gap: 6px; }
-  .account-metrics .stat { min-height: 88px; padding: 10px 8px; }
-  .account-metrics .stat-label { font-size: 11px; }
-  .account-metrics .stat-value { font-size: 20px; }
-}
 .attention-notice { margin: 12px 0 4px; padding: 10px 12px; border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; }
 .attention .attention-request { grid-template-columns: minmax(0, 1fr) auto; }
 
@@ -236,8 +218,6 @@
 .member-tabs a[aria-current] { color: #fff; background: var(--ink); border-color: var(--ink); }
 .member-tab-content > :first-child { border-top: 0; padding-top: 0; }
 .member-tab-content > .facts:first-child { padding-top: 14px; }
-.account-settings { display: grid; gap: 12px; scroll-margin-top: 16px; }
-.account-settings > h2 { margin: 0; font-size: 22px; }
 @media (max-width: 800px) {
   .member-table-view { display: none; }
   .member-cards { display: grid; gap: 8px; }
@@ -261,7 +241,7 @@
   font: inherit; font-size: 12px; text-decoration: none;
 }
 .member-account .secondary:hover:not(:disabled) { background: var(--surface); }
-.member-account .account-back { margin-bottom: 16px; }
+.member-account .account-sign-out { margin-top: 20px; }
 
 /* Checkbox rows in staff forms */
 .panel-form > label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; min-height: 36px; }

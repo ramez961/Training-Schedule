@@ -14,22 +14,22 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://bpzyecaavzdfxxceqwwh.supabase.co" crossorigin>
   <link id="brand-styles" rel="stylesheet" href="assets/brand.css?v=shared-header-1">
-  <link rel="stylesheet" href="assets/club-header.css?v=menu-1">
-  <link rel="stylesheet" href="signin.css?v=menu-1">
-  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=shared-header-1" media="not all">
-  <link id="account-styles" rel="stylesheet" href="assets/app.css?v=dashboard-ui-1" media="not all">
+  <link rel="stylesheet" href="assets/club-header.css?v=tabs-1">
+  <link rel="stylesheet" href="signin.css?v=tabs-1">
+  <link id="checklist-styles" rel="stylesheet" href="assets/member-checklist.css?v=tabs-1" media="not all">
+  <link id="account-styles" rel="stylesheet" href="assets/app.css?v=tabs-1" media="not all">
   <link id="account-photo-styles" rel="stylesheet" href="assets/progress-photos.css?v=dashboard-ui-1" media="not all">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script defer src="assets/member-exercise-demos.js?v=exercise-matches-1"></script>
   <script defer src="assets/member-schedule-planner.js"></script>
-  <script defer src="assets/workout-logging.js?v=full-gif-catalog-1"></script>
+  <script defer src="assets/workout-logging.js?v=tabs-1"></script>
   <script defer src="assets/supabase-config.js"></script>
   <script defer src="assets/backend.js?v=my-program-1"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/coaching.js?v=my-program-1"></script>
   <script defer src="assets/progress-photos.js?v=dashboard-ui-1"></script>
-  <script defer src="assets/account.js?v=dashboard-ui-1"></script>
-  <script defer src="signin.js?v=menu-1"></script>
+  <script defer src="assets/account.js?v=tabs-1"></script>
+  <script defer src="signin.js?v=tabs-1"></script>
 </head>
 <body data-member-signin>
   <a class="skip-link" href="#main">Skip to sign-in</a>
@@ -38,19 +38,13 @@
     <span class="club-logo">
       <img src="assets/form-mark-96.webp" width="36" height="36" alt="">FORM<sup>™</sup>
     </span>
-    <details class="club-menu" id="member-menu" hidden>
-      <summary aria-label="Menu">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-      </summary>
-      <nav aria-label="Main menu">
-        <a id="staff-dashboard-link" hidden>Dashboard</a>
-        <a id="member-training-link" href="#member-checklist">My training</a>
-        <a id="member-account-link" href="#my-account">My account</a>
-        <button id="member-sign-out" type="button">Sign out</button>
-      </nav>
-    </details>
+    <nav class="tab-bar" id="member-tabs" aria-label="Main menu" hidden>
+      <a id="staff-dashboard-link" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/></svg><span>Dashboard</span></a>
+      <a id="member-training-link" href="#member-checklist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7v10M4 9.5v5M17 7v10M20 9.5v5M7 12h10"/></svg><span>Today</span></a>
+      <a id="member-progress-link" href="#progress"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M4 15l5-5 4 4 7-8"/></svg><span>Progress</span></a>
+      <a id="member-account-link" href="#my-account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg><span>Account</span></a>
+    </nav>
+    <button class="header-sign-out" id="member-sign-out" type="button" hidden>Sign out</button>
   </header>
   <main class="layout" id="main">
     <section class="card" aria-labelledby="title" aria-busy="true">
@@ -98,10 +92,9 @@
   <main id="member-checklist" hidden></main>
   <main id="my-account" class="app member-account" hidden></main>
   <template id="account-template">
-    <a class="secondary small account-back" href="#member-checklist">Back to training</a>
     <header class="account-overview">
       <div>
-        <h1>My account</h1>
+        <h1 id="account-title">Account</h1>
         <p id="account-email" class="muted"></p>
       </div>
     </header>
@@ -112,102 +105,90 @@
     </div>
     <p id="account-renewal" hidden>Your membership needs renewal. Contact FORM Athletic Club to restore access to training and progress.</p>
     <div id="account-content" hidden>
-      <ul class="account-metrics" aria-label="Account overview">
-        <li><a class="stat stat-link" href="#photos"><span class="stat-label">Progress photos</span><strong class="stat-value" id="account-photo-count">—</strong></a></li>
-        <li><a class="stat stat-link" href="#records"><span class="stat-label">Personal records</span><strong class="stat-value" id="account-record-count">—</strong></a></li>
-        <li><a class="stat stat-link" href="#profile"><span class="stat-label">Height</span><strong class="stat-value" id="account-height-value">—</strong></a></li>
-      </ul>
-      <div class="account-layout">
-        <nav class="account-nav" aria-label="Account sections">
-          <a href="#photos">Progress photos</a>
-          <a href="#records">Personal records</a>
-          <a href="#settings">Settings</a>
-        </nav>
-        <div class="account-sections">
-          <section class="panel" id="photos" aria-labelledby="photos-title">
-            <h2 id="photos-title">Progress photos</h2>
-            <div class="progress-photo-gallery" id="account-photos"></div>
-          </section>
-          <section class="panel" id="records" aria-labelledby="records-title">
-            <h2 id="records-title">Personal records</h2>
-            <p>Record a PR from an exercise in your training checklist.</p>
-            <div id="personal-records"></div>
-          </section>
-          <section class="account-settings" id="settings" aria-labelledby="settings-title">
-            <h2 id="settings-title">Settings</h2>
-            <section class="panel" id="profile" aria-labelledby="profile-title">
-              <h2 id="profile-title">Profile</h2>
-              <form id="profile-form">
-                <div class="field-row">
-                  <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80"></div>
-                  <div><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80"></div>
-                </div>
-                <label for="contact-email">Contact email</label>
-                <input id="contact-email" name="contact_email" type="email" autocomplete="email">
-                <p class="form-note">For club messages. Your sign-in email is shown at the top of this page.</p>
-                <label for="phone">Phone</label>
-                <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
-                <div class="field-row">
-                  <div>
-                    <label for="birth-date">Date of birth</label>
-                    <input id="birth-date" name="birth_date" type="date" autocomplete="bday">
-                    <p class="form-note" id="profile-age"></p>
-                  </div>
-                  <div>
-                    <label for="sex">Sex</label>
-                    <select id="sex" name="sex"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select>
-                  </div>
-                </div>
-                <button type="submit" class="primary">Save profile</button>
-                <p class="form-note" id="profile-status" role="status"></p>
-              </form>
-              <form id="height-form">
-                <label for="height">Height (cm)</label>
-                <input id="height" type="number" min="1" max="300" step="0.1" required inputmode="decimal">
-                <button type="submit" class="secondary">Save height</button>
-                <p class="form-note" id="height-status" role="status"></p>
-              </form>
-            </section>
-            <section class="panel" id="injury" aria-labelledby="injury-title">
-              <h2 id="injury-title">Injury information</h2>
-              <p id="injury-status" role="status"></p>
-              <form id="injury-form" hidden>
-                <p id="injury-notice"></p>
-                <label for="current-injuries">Current injuries (optional)</label>
-                <textarea id="current-injuries" rows="4" maxlength="4000"></textarea>
-                <div class="choice">
-                  <label><input type="checkbox" id="injury-consent" required> I have read the assessment notice.</label>
-                </div>
-                <button type="submit" class="primary">Save injury information</button>
-              </form>
-            </section>
-            <section class="panel" id="security" aria-labelledby="security-title">
-              <h2 id="security-title">Change password</h2>
-              <form id="password-form">
-                <input type="email" autocomplete="username" id="username-hint" hidden>
-                <label for="new-password">New password</label>
-                <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
-                <label for="confirm-password">Confirm new password</label>
-                <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
-                <button type="submit" class="primary">Change password</button>
-                <p class="form-note" id="password-status" role="status"></p>
-              </form>
-            </section>
-          </section>
-        </div>
+      <div class="account-sections" data-view="progress">
+        <section class="panel" id="records" aria-labelledby="records-title">
+          <h2 id="records-title">Personal records</h2>
+          <p>To add one, tap Record PR on an exercise in your workout.</p>
+          <div id="personal-records"></div>
+        </section>
+        <section class="panel" id="photos" aria-labelledby="photos-title">
+          <h2 id="photos-title">Progress photos</h2>
+          <div class="progress-photo-gallery" id="account-photos"></div>
+        </section>
+      </div>
+      <div class="account-sections" data-view="account">
+        <section class="panel" id="profile" aria-labelledby="profile-title">
+          <h2 id="profile-title">Profile</h2>
+          <form id="profile-form">
+            <div class="field-row">
+              <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80"></div>
+              <div><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80"></div>
+            </div>
+            <label for="contact-email">Contact email</label>
+            <input id="contact-email" name="contact_email" type="email" autocomplete="email">
+            <p class="form-note">For club messages. Your sign-in email is shown at the top of this page.</p>
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+            <div class="field-row">
+              <div>
+                <label for="birth-date">Date of birth</label>
+                <input id="birth-date" name="birth_date" type="date" autocomplete="bday">
+                <p class="form-note" id="profile-age"></p>
+              </div>
+              <div>
+                <label for="sex">Sex</label>
+                <select id="sex" name="sex"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select>
+              </div>
+            </div>
+            <label for="height">Height (cm)</label>
+            <input id="height" type="number" min="1" max="300" step="0.1" inputmode="decimal">
+            <button type="submit" class="primary">Save profile</button>
+            <p class="form-note" id="profile-status" role="status"></p>
+          </form>
+        </section>
+        <section class="panel" id="training-days" aria-labelledby="training-days-heading">
+          <h2 id="training-days-heading">Training days</h2>
+          <p>Choose the days you can train.</p>
+          <button type="button" class="secondary" data-edit-training-days>Edit training days</button>
+        </section>
+        <section class="panel" id="injury" aria-labelledby="injury-title" hidden>
+          <h2 id="injury-title">Injury information</h2>
+          <p id="injury-status" role="status"></p>
+          <form id="injury-form" hidden>
+            <p id="injury-notice"></p>
+            <label for="current-injuries">Current injuries (optional)</label>
+            <textarea id="current-injuries" rows="4" maxlength="4000"></textarea>
+            <div class="choice">
+              <label><input type="checkbox" id="injury-consent" required> I have read the assessment notice.</label>
+            </div>
+            <button type="submit" class="primary">Save injury information</button>
+          </form>
+        </section>
+        <section class="panel" id="security" aria-labelledby="security-title">
+          <h2 id="security-title">Change password</h2>
+          <form id="password-form">
+            <input type="email" autocomplete="username" id="username-hint" hidden>
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="submit" class="primary">Change password</button>
+            <p class="form-note" id="password-status" role="status"></p>
+          </form>
+        </section>
       </div>
     </div>
+    <button type="button" class="secondary account-sign-out" data-sign-out>Sign out</button>
   </template>
   <template id="checklist-template">
-<div class="brand"><span class="brand-dot" aria-hidden="true"></span> YOUR TRAINING COMPANION</div>
-<h1>Your pace.<br><em>Your progress.</em></h1><p class="intro">Your five-day training checklist.</p>
-<p class="learn-note">Tap an exercise GIF to view it. Start light and ask the club owner to check your setup.</p>
-<div class="program-actions"><button type="button" class="reset" id="change-program" hidden>Change program</button><button type="button" class="reset" id="edit-training-days">Edit training days</button></div>
-<div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><div class="calendar-tools"><button type="button" id="goToday">Today</button><button type="button" class="skip-action" id="skipToday">Skip today</button></div></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
+<h1>Your program</h1><p class="intro">FORM five-day program</p>
+<div class="week-controls"><button type="button" id="prevWeek" aria-label="Previous week">‹</button><span class="week-range" id="weekRange"></span><button type="button" id="nextWeek" aria-label="Next week">›</button><button type="button" class="go-today" id="goToday">Today</button></div><div class="days" role="tablist" aria-label="Workout day"></div><div class="schedule-status" id="scheduleStatus" hidden><p id="scheduleMessage" role="status"></p><button type="button" id="undoSkip" hidden>Undo last skip</button></div>
 <p id="rest" class="rest" hidden>Today is a rest day. Your workouts are ready below.</p>
 <section id="session" role="tabpanel" tabindex="0"></section>
+<p class="learn-note"></p>
 <div class="notes"><details><summary>Training notes</summary><p><b>Effort:</b> Leave 1–2 reps in reserve on most sets.</p><p><b>Rest:</b> 2–3 minutes for compound lifts; 60–120 seconds for isolation work.</p><p><b>Progression:</b> Reach the top of the rep range on every set with clean technique, then increase weight slightly.</p><p><b>Shoulder:</b> Use comfortable ranges. Stop movements that reproduce pain; have persistent symptoms assessed by a physiotherapist.</p></details></div>
-<div class="bottom"><p class="saved" id="saveNote">Weights save to your account. Reset clears checks only.</p><button type="button" class="reset" id="reset">Reset this workout</button></div>
+<div class="bottom"><p class="saved" id="saveNote">Weights save to your account. Reset clears checks only.</p><div class="workout-actions"><button type="button" class="reset" id="skipToday">Skip today</button><button type="button" class="reset" id="reset">Reset this workout</button></div></div>
+<div class="program-actions" id="program-actions" hidden><button type="button" class="reset" id="change-program" hidden>Change program</button><button type="button" class="reset" data-edit-training-days>Edit training days</button></div>
 
 <p id="checklist-status" class="checklist-status" role="status" hidden></p>
 <dialog id="demoDialog" class="demo-dialog" aria-labelledby="demoTitle"><div class="demo-header"><h2 id="demoTitle"></h2><button type="button" class="demo-close" id="closeDemo" aria-label="Close exercise demonstration">×</button></div><img class="demo-image" id="demoImage" width="180" height="180" alt=""><p class="demo-size">Original size</p><details id="demoCues"><summary>Form cues</summary><ol id="demoCueList"></ol><a id="demoExternal" target="_blank" rel="noopener noreferrer" hidden>Watch exercise demonstration ↗</a></details><p class="demo-source">© Gym visual — <a href="https://gymvisual.com/" target="_blank" rel="noopener noreferrer">gymvisual.com</a><br><a id="demoSource" target="_blank" rel="noopener noreferrer">GIF source ↗</a> · <a id="demoTechnique" target="_blank" rel="noopener noreferrer">Technique guide ↗</a></p></dialog>

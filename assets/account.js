@@ -39,12 +39,6 @@
       $('birth-date').max = localDay();
       $('height').value = account.height?.height_cm ?? '';
       showAge();
-      renderHeight();
-    }
-
-    function renderHeight() {
-      $('account-height-value').textContent = account.height ?
-        formatNumber(Number(account.height.height_cm)) + ' cm' : '—';
     }
 
     function mountProgressPhotos() {
@@ -54,8 +48,7 @@
       const root = $('account-photos');
       root.replaceChildren();
       window.FormProgressPhotos.mount(root, B.photos(account.profile.id), {
-        signal: photoSession.signal, captureDate: localDay,
-        onList: photos => { $('account-photo-count').textContent = formatNumber(photos.length); }
+        signal: photoSession.signal, captureDate: localDay
       });
     }
 
@@ -64,8 +57,10 @@
       try {
         const { latest, notice: current } = await B.getInjurySettings();
         notice = current;
+        // Nothing to read or fill in until the club publishes its notice.
+        $('injury').hidden = !notice && !latest?.current_injuries;
         if (!notice) {
-          status.textContent = latest?.current_injuries ? 'Saved note: ' + latest.current_injuries + '\nThe club has not enabled updates to injury information.' : 'The club has not enabled its injury information notice yet.';
+          status.textContent = latest?.current_injuries ? 'Saved note: ' + latest.current_injuries + '\nThe club has not enabled updates to injury information.' : '';
           return;
         }
         $('injury-notice').textContent = notice.notice;
@@ -73,6 +68,7 @@
         if (latest) status.textContent = 'Last saved ' + formatDate(latest.created_at) + '.';
         $('injury-form').hidden = false;
       } catch {
+        $('injury').hidden = false;
         status.textContent = 'Injury information is currently unavailable.';
       }
     }
@@ -81,7 +77,6 @@
       const root = $('personal-records');
       try {
         const records = await B.records().list(account.profile.id);
-        $('account-record-count').textContent = formatNumber(records.length);
         root.replaceChildren(...(records.length ? [h('table', { class: 'mini-table' },
           h('thead', {}, h('tr', {}, ['Exercise', 'PR', 'Date', ''].map(label => h('th', { scope: 'col' }, label)))),
           h('tbody', {}, records.map(record => {
@@ -133,16 +128,16 @@
       const fields = Object.fromEntries([...new FormData(form)].map(([field,value]) => [field, value.trim() || null]));
       account.profile = await B.saveProfile(account.profile.id, fields);
       showAge();
-      return 'Profile saved.';
-    });
-    bindForm('height-form', 'height-status', async () => {
       const height = Number($('height').value);
-      if (height !== Number(account.height?.height_cm)) {
-        await B.saveHeight(account.profile.id, height, localDay());
+      if (height && height !== Number(account.height?.height_cm)) {
+        try {
+          await B.saveHeight(account.profile.id, height, localDay());
+        } catch {
+          throw new Error('Your details were saved, but your height was not. Try again.');
+        }
         account.height = { height_cm: height };
       }
-      renderHeight();
-      return 'Height saved.';
+      return 'Profile saved.';
     });
     bindForm('injury-form', 'injury-status', async () => {
       if (!notice || !$('injury-consent').checked) throw new Error('Read and acknowledge the current notice first.');

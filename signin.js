@@ -15,11 +15,11 @@
   const retry = byId('retry');
   const signOut = byId('sign-out');
   const memberSignOut = byId('member-sign-out');
-  const memberMenu = byId('member-menu');
-  const memberMenuButton = memberMenu.querySelector('summary');
+  const memberTabs = byId('member-tabs');
   const checklist = byId('member-checklist');
   const accountView = byId('my-account');
-  const accountSections = new Set(['#my-account', '#photos', '#records', '#settings', '#profile', '#injury', '#security']);
+  const progressSections = new Set(['#progress', '#photos', '#records']);
+  const accountSections = new Set(['#my-account', '#settings', '#profile', '#training-days', '#injury', '#security']);
   let memberSignedIn = false;
   let memberReady = false;
   let accountRequest;
@@ -129,38 +129,47 @@
   }
 
   function showMemberView() {
-    const accountVisible = memberSignedIn && !staffScheduleRole && accountSections.has(location.hash);
+    const progressVisible = memberSignedIn && !staffScheduleRole && progressSections.has(location.hash);
+    const accountVisible = progressVisible || (memberSignedIn && !staffScheduleRole && accountSections.has(location.hash));
     const dashboard = byId('staff-dashboard-link');
     dashboard.hidden = !staffScheduleRole;
     if (staffScheduleRole) dashboard.href = staffScheduleRole === 'owner' ? 'owner.html' : 'coach.html';
     else dashboard.removeAttribute('href');
-    const accountLink = byId('member-account-link');
     const trainingLink = byId('member-training-link');
-    accountLink.hidden = Boolean(staffScheduleRole);
-    (accountVisible ? accountLink : trainingLink).setAttribute('aria-current', 'page');
-    (accountVisible ? trainingLink : accountLink).removeAttribute('aria-current');
+    const progressLink = byId('member-progress-link');
+    const accountLink = byId('member-account-link');
+    trainingLink.querySelector('span').textContent = staffScheduleRole ? 'My training' : 'Today';
+    progressLink.hidden = accountLink.hidden = Boolean(staffScheduleRole);
+    const currentLink = progressVisible ? progressLink : accountVisible ? accountLink : trainingLink;
+    for (const link of [trainingLink, progressLink, accountLink]) {
+      if (link === currentLink) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
     const memberLayout = memberReady || accountVisible;
     byId('main').hidden = memberLayout;
-    byId('brand-styles').disabled = memberLayout;
+    byId('brand-styles').media = memberLayout ? 'not all' : 'all';
     byId('checklist-styles').media = memberLayout ? 'all' : 'not all';
-    memberMenu.hidden = !memberSignedIn;
+    memberTabs.hidden = !memberSignedIn;
+    memberSignOut.hidden = !memberSignedIn || !staffScheduleRole;
     checklist.hidden = !memberReady || accountVisible;
     accountView.hidden = !accountVisible;
     byId('account-styles').media = accountVisible ? 'all' : 'not all';
     byId('account-photo-styles').media = accountVisible ? 'all' : 'not all';
-    const viewTitle = accountVisible ? 'My account' : memberReady ? 'Training checklist' : byId('title').textContent;
+    const viewTitle = progressVisible ? 'Progress' : accountVisible ? 'Account' : memberReady ? 'Training checklist' : byId('title').textContent;
     document.title = viewTitle + ' | FORM Athletic Club';
     document.querySelector('.skip-link').hash = accountVisible ? 'my-account' : memberReady ? 'member-checklist' : 'main';
 
     if (accountVisible && !accountRequest) {
       accountRequest = new AbortController();
       window.mountFormMemberAccount(accountView, window.formMemberAccount(client), accountRequest.signal);
-      byId(location.hash.slice(1))?.scrollIntoView();
     } else if (!accountVisible && accountRequest) {
       accountRequest.abort();
       accountRequest = undefined;
     }
-    memberMenu.open = false;
+    if (accountVisible) {
+      accountView.dataset.view = progressVisible ? 'progress' : 'account';
+      byId('account-title').textContent = progressVisible ? 'Progress' : 'Account';
+    }
   }
 
   async function loadMemberProgram(access) {
@@ -220,6 +229,7 @@
       checklist.replaceChildren(byId('checklist-template').content.cloneNode(true));
       await window.mountFormWorkout({ root: checklist, client, assignment, memberId, today, signal });
       if (!signal.aborted) {
+        byId('program-actions').hidden = !staffScheduleRole;
         if (staffScheduleRole === 'owner') {
           personalProgram = { memberId, currentDays: trainingDayDefaults, today };
           byId('change-program').hidden = false;
@@ -234,19 +244,12 @@
     }
   }
 
-  window.addEventListener('hashchange', showMemberView);
-  memberMenu.querySelector('nav').addEventListener('click', event => {
-    if (event.target.closest('a')) memberMenu.open = false;
-  });
-  document.addEventListener('click', event => {
-    if (memberMenu.open && !memberMenu.contains(event.target)) memberMenu.open = false;
-  });
-  memberMenu.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && memberMenu.open) {
-      event.preventDefault();
-      memberMenu.open = false;
-      memberMenuButton.focus();
-    }
+  window.addEventListener('hashchange', () => {
+    showMemberView();
+    // Each tab opens at the top. Links to a section inside a tab go to that section.
+    const section = byId(location.hash.slice(1));
+    if (section && accountView.contains(section) && section !== accountView) section.scrollIntoView();
+    else if (memberSignedIn) window.scrollTo(0, 0);
   });
   function openMyProgram() {
     if (!memberReady || !personalProgram || myProgramDialog.open) return;
@@ -281,7 +284,7 @@
         .select('weekdays').eq('member_id', session.session.user.id).maybeSingle();
       if (failure) throw failure;
       if (!trainingDaysDialog.open) return;
-      const days = checklist.hidden ? data?.weekdays || [] : trainingDayDefaults;
+      const days = memberReady ? trainingDayDefaults : data?.weekdays || [];
       inputs.forEach(input => { input.checked = days.includes(Number(input.value)); input.disabled = false; });
       trainingDaysStatus.textContent = '';
       save.disabled = false;
@@ -293,8 +296,12 @@
   byId('waiting-training-days').addEventListener('click', openTrainingDays);
   // The checklist is rebuilt on each load, so its buttons are handled here.
   checklist.addEventListener('click', event => {
-    if (event.target.closest('#edit-training-days')) void openTrainingDays();
+    if (event.target.closest('[data-edit-training-days]')) void openTrainingDays();
     else if (event.target.closest('#change-program')) openMyProgram();
+  });
+  accountView.addEventListener('click', event => {
+    if (event.target.closest('[data-edit-training-days]')) void openTrainingDays();
+    else if (event.target.closest('[data-sign-out]')) void leaveAccount();
   });
   byId('cancel-training-days').addEventListener('click', () => trainingDaysDialog.close());
   trainingDaysForm.addEventListener('submit', async event => {
@@ -547,12 +554,14 @@
     try {
       const { error: failure } = await client.auth.signOut({ scope: 'local' });
       if (failure) throw failure;
+      history.replaceState(null, '', location.pathname + location.search);
       show('signed_out');
       byId('email').focus();
     } catch {
       const message = 'FORM could not sign you out. Try again or close this tab.';
       const status = byId('checklist-status');
-      if (status && !checklist.hidden) {
+      if (!accountView.hidden) window.FormUI.toast(message, 'bad');
+      else if (status && !checklist.hidden) {
         status.textContent = message;
         status.hidden = false;
       } else setError(message);
