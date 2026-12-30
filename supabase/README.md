@@ -24,9 +24,9 @@ Review the migrations in filename order. Confirm the live project’s migration 
 
 ## Coaching and account rollout
 
-- Apply the staff coaching and account records migrations before deploying the corresponding pages. The owner enables the trainer role and grants training access member by member. Photo viewing and program assignment are separate options.
+- The owner grants the Coach role and assigns access member by member from Manage coaches. Progress photos and program assignment require separate permission. Health assessments, memberships and roles stay owner-only.
 - A program change starts on the selected date and preserves previous workout sessions and schedule adjustments. The standard five-day routine stays the automatic default for members without an assignment.
-- Verify the trainer roster with an assigned and an unassigned account, and test the member profile and PR against another member’s session.
+- Verify the coach roster with an assigned and an unassigned account. Check that removing an assignment also removes access to the assigned member’s progress photos and programs.
 
 ## Review before deployment
 
