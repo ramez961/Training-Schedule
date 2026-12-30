@@ -101,7 +101,7 @@
 .name-link:hover { text-decoration-color: var(--green); }
 
 /* Member detail page */
-#owner-member-page > p { margin: 0 0 16px; }
+:is(#owner-member-page, #coach-member-page) > p { margin: 0 0 16px; }
 #member-title { font-size: clamp(28px, 5vw, 42px); }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .panel-head h2 { margin: 6px 0 6px; font-size: 26px; letter-spacing: -.8px; }
@@ -276,3 +276,4 @@
   .stats-more { display: inline-flex; align-items: center; }
   #owner-dashboard .app-head, #more .app-head { margin-bottom: 16px; }
 }
+.coach-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
