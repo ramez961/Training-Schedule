@@ -56,10 +56,10 @@ A static site on GitHub Pages (`ramez961/Training-Schedule`) with no build step.
 
 ## Backend: start here
 
-The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. The initial read-only review on 2026-12-30 found the following. The later member reset is documented under Setup emails and password resets.
+The owner asked on 2026-12-30 for Codex to take over the backend. This section comes from reading the files in `supabase/`. The initial read-only review on 2026-12-30 found the following. Later changes are documented under Skip and Unskip and Setup emails and password resets.
 
 - Every `form_*` function the site calls exists live, and none can be run without signing in.
-- **The live migration history does not match the files.** Live has 13 entries, starting at `member_calendar_controls`. The first five files (`20261215000100` to `20261215000500`) are not in it, and several shared names have different version numbers. Live also lists `temporarily_allow_owner_aal1_testing` and `admin_member_creation`, which have no file here. Reconcile this before running `supabase db push`, which could try to apply old files again.
+- **The live migration history does not match the files.** The initial review found 13 live entries, starting at `member_calendar_controls`. The first five files (`20261215000100` to `20261215000500`) are not in it, and several shared names have different version numbers. Live also lists `temporarily_allow_owner_aal1_testing` and `admin_member_creation`, which have no file here. Reconcile this before running `supabase db push`, which could try to apply old files again.
 - The security advisor flags `public.rls_auto_enable()`, which can be called without signing in and has no file here. Review it, and remove public access if nothing needs it.
 - The advisor also notes that leaked password protection is off in Auth.
 
@@ -110,6 +110,14 @@ Every database function the site calls exists in the migrations. The argument na
 | Owner and coach | `form_list_coaching_members`, `form_list_coaching_programs`, `form_assign_coaching_program`, `form_publish_program` |
 
 The Edge Function `add-member` creates a setup link for a new member. It accepts only the owner, and only allows calls from `https://ramez961.github.io`, so it won't work from a local page or a new domain until that is changed. It sends no email itself; the site calls `member-access` for that.
+
+### Skip and Unskip, 2026-12-30
+
+- Members, coaches and owners use the same button below the calendar in `index.html`. It switches between **Skip today** and **Unskip today**. It always targets today in the assignment's time zone, even when viewing another date. It pauses during saves and week changes.
+- `assets/workout-logging.js` shows a preview before skipping. The planner rearranges upcoming workouts when possible. On a rest day or when the new schedule cannot fit, the fallback skips just today. Unskip restores the previous schedule for a skip made today.
+- **Preserve workout history.** The calendar shows the skipped day in place of the saved session. Sessions, snapshots, checks and weights stay on their original dates. A scheduled, in-progress or completed session must never block either action.
+- Applied `supabase/migrations/20261230160823_skip_and_undo_with_saved_sessions.sql` to live Supabase. Verified both function definitions against the migration. `form_skip_workout_today` and `form_undo_workout_skip` retain account checks. Authenticated callers have execute permission and anonymous callers do not. Do not reapply this migration.
+- Six simulated skip/unskip checks passed covering an ordinary training day, rest day, final program day and the three saved session states. **Still to verify on the hosted site** with a test account: check a set, skip, reload, unskip, reload and confirm the original checks and weights return. No live member workout was changed during testing.
 
 ### Work to do, in order
 
